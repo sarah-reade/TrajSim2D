@@ -18,31 +18,171 @@ from pathlib import Path
 import yaml
 from collections.abc import Mapping
 
-_ADHESION_SAFE_PLANNER_IDS = (
-    "A1", "A2", "A3", "A4",
-    "B1", "B2", "B3", "B4",
-    "C1", "C2", "C3", "C4",
-    "APFReference", "RRTConnectReference",
-)
+_ADHESION_SAFE_SHARED_CONFIG = {
+    "dynamic_step_size": 0.05,
+    "maximum_edge_duration": 3.0,
+    "initial_horizon": 3,
+    "position_tolerance": 0.0001,
+    "velocity_tolerance": 0.0001,
+    "acceleration_tolerance": 0.0001,
+    "minimum_clearance": 0.0,
+    "minimum_adhesion": 0.1,
+    "obstacle_influence": 0.1,
+    "joint_limit_influence": 0.3,
+    "adhesion_influence": 5.0,
+    "repulsive_gain": 1.0,
+    "goal_power": 2.0,
+    "potential_cap": 10.0,
+    "default_acceleration": 1.0,
+    "jerk_limit": 8.0,
+    "gravity": [0.0, 0.0, -9.81],
+    "urdf_path": "",
+}
 
-_ADHESION_SAFE_PLANNER_DEFAULTS = {
-    "integration_step": 0.005,
-    "default_step": 0.05,
-    "maximum_step": 0.55,
-    "goal_bias": 0.01,
-    "max_iterations": 5,
-    "nearest_neighbours": 6,
-    "potential_epsilon": 1.0e-6,
-    "repulsive_threshold": 1.0,
-    "transition_temperature": 0.1,
-    "transition_normalisation": 1.0,
+_ADHESION_SAFE_RRT_CONNECT = {
+    "max_iterations": 1000,
+    "step_size": 0.25,
+    "position_neighbours": 12,
+    "velocity_neighbours": 6,
+    "seed": 0,
+}
+_ADHESION_SAFE_BESTP = {
+    **_ADHESION_SAFE_RRT_CONNECT,
+    "acceleration_neighbours": 4,
+}
+_ADHESION_SAFE_TRAN = {
+    **_ADHESION_SAFE_RRT_CONNECT,
+    "temperature": 0.1,
     "temperature_factor": 2.0,
-    "jerk": 0.5
+    "transition_normalisation": 1.0,
+    "transition_rejections": 1,
+}
+_ADHESION_SAFE_GOLD = {
+    **_ADHESION_SAFE_RRT_CONNECT,
+    "maximum_step_size": 1.0,
+    "golden_resets": 2,
+}
+_ADHESION_SAFE_LAZY = {
+    **_ADHESION_SAFE_RRT_CONNECT,
+    "lazy_dynamic_step_size": 0.2,
 }
 
 _ADHESION_SAFE_PLANNER_CONFIGS = {
-    planner_id: dict(_ADHESION_SAFE_PLANNER_DEFAULTS)
-    for planner_id in _ADHESION_SAFE_PLANNER_IDS
+    "AS_APF": {
+        "max_iterations": 1000,
+        "step_size": 0.25,
+        "attractive_gain": 1.0,
+    },
+    "AS_RRT_CONNECT": _ADHESION_SAFE_RRT_CONNECT,
+    "AS_RRT_CONNECT_BESTP": _ADHESION_SAFE_BESTP,
+    "AS_RRT_CONNECT_TRAN": _ADHESION_SAFE_TRAN,
+    "AS_RRT_CONNECT_BESTP_TRAN": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_TRAN,
+    },
+    "AS_RRT_CONNECT_LUCK": _ADHESION_SAFE_RRT_CONNECT,
+    "AS_RRT_CONNECT_BESTP_LUCK": _ADHESION_SAFE_BESTP,
+    "AS_RRT_CONNECT_TRAN_LUCK": _ADHESION_SAFE_TRAN,
+    "AS_RRT_CONNECT_BESTP_TRAN_LUCK": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_TRAN,
+    },
+    "AS_RRT_CONNECT_GOLD": _ADHESION_SAFE_GOLD,
+    "AS_RRT_CONNECT_BESTP_GOLD": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_GOLD,
+    },
+    "AS_RRT_CONNECT_TRAN_GOLD": {
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_GOLD,
+    },
+    "AS_RRT_CONNECT_BESTP_TRAN_GOLD": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_GOLD,
+    },
+    "AS_RRT_CONNECT_LUCK_GOLD": _ADHESION_SAFE_GOLD,
+    "AS_RRT_CONNECT_BESTP_LUCK_GOLD": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_GOLD,
+    },
+    "AS_RRT_CONNECT_TRAN_LUCK_GOLD": {
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_GOLD,
+    },
+    "AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_GOLD,
+    },
+    "AS_RRT_CONNECT_LAZY": _ADHESION_SAFE_LAZY,
+    "AS_RRT_CONNECT_BESTP_LAZY": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_TRAN_LAZY": {
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_BESTP_TRAN_LAZY": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_LUCK_LAZY": _ADHESION_SAFE_LAZY,
+    "AS_RRT_CONNECT_BESTP_LUCK_LAZY": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_TRAN_LUCK_LAZY": {
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_GOLD_LAZY": {
+        **_ADHESION_SAFE_GOLD,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_BESTP_GOLD_LAZY": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_GOLD,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_TRAN_GOLD_LAZY": {
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_GOLD,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_BESTP_TRAN_GOLD_LAZY": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_GOLD,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_LUCK_GOLD_LAZY": {
+        **_ADHESION_SAFE_GOLD,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_GOLD,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_TRAN_LUCK_GOLD_LAZY": {
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_GOLD,
+        **_ADHESION_SAFE_LAZY,
+    },
+    "AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_LAZY": {
+        **_ADHESION_SAFE_BESTP,
+        **_ADHESION_SAFE_TRAN,
+        **_ADHESION_SAFE_GOLD,
+        **_ADHESION_SAFE_LAZY,
+    },
 }
 
 import rclpy
@@ -770,13 +910,9 @@ class TrajSim2DNode(Node):
         for plugin, planner_configs in self.PLANNER_CONFIGS.items():
             joint_list = self._get_joint_list(self.manipulator.n)
             planner_configs = deepcopy(planner_configs)
-            if plugin == "adhesion_safe_moveit_plugin/AdhesionPlannerManager":
-                # The library uses the generated robot model for its optional
-                # Pinocchio dynamics path. Keep this path in each planner
-                # configuration because MoveIt passes configurations per ID.
-                for parameters in planner_configs.values():
-                    parameters["pinocchio_urdf"] = str(config_dir / "robot.urdf")
-            
+            is_adhesion_safe = (
+                plugin == "adhesion_safe_moveit_plugin/AdhesionPlannerManager"
+            )
             planner_config = {
                 "planning_plugin": plugin,
 
@@ -788,16 +924,23 @@ class TrajSim2DNode(Node):
                     "default_planner_request_adapters/FixStartStateCollision "
                     "default_planner_request_adapters/FixStartStatePathConstraints"
                 ),
-
-                "start_state_max_bounds_error": 0.1,
-
-                "planner_configs": planner_configs,
-
-                "manipulator": {
-                    "planner_configs": list(planner_configs.keys()),
-                    "projection_evaluator": f"joints({joint_list})",
-                },
             }
+            if is_adhesion_safe:
+                planner_config.update(deepcopy(_ADHESION_SAFE_SHARED_CONFIG))
+                planner_config["urdf_path"] = str(config_dir / "robot.urdf")
+                planner_config["planner_configs"] = planner_configs
+                planner_config["manipulator"] = {
+                    "planner_configs": list(planner_configs.keys()),
+                }
+            else:
+                planner_config.update({
+                    "start_state_max_bounds_error": 0.1,
+                    "planner_configs": planner_configs,
+                    "manipulator": {
+                        "planner_configs": list(planner_configs.keys()),
+                        "projection_evaluator": f"joints({joint_list})",
+                    },
+                })
             
             for plugin_id in self.PLUGIN_LIST:
                 if plugin.startswith(plugin_id):
