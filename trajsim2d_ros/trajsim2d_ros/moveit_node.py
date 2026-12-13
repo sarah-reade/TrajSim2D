@@ -23,8 +23,6 @@ _ADHESION_SAFE_SHARED_CONFIG = {
     "maximum_edge_duration": 3.0,
     "initial_horizon": 3,
     "position_tolerance": 0.0001,
-    "velocity_tolerance": 0.0001,
-    "acceleration_tolerance": 0.0001,
     "minimum_clearance": 0.0,
     "minimum_adhesion": 0.1,
     "obstacle_influence": 0.1,
@@ -36,7 +34,6 @@ _ADHESION_SAFE_SHARED_CONFIG = {
     "default_acceleration": 1.0,
     "jerk_limit": 8.0,
     "gravity": [0.0, 0.0, -9.81],
-    "urdf_path": "",
 }
 
 _ADHESION_SAFE_RRT_CONNECT = {
@@ -46,144 +43,42 @@ _ADHESION_SAFE_RRT_CONNECT = {
     "velocity_neighbours": 6,
     "seed": 0,
 }
-_ADHESION_SAFE_BESTP = {
-    **_ADHESION_SAFE_RRT_CONNECT,
-    "acceleration_neighbours": 4,
-}
-_ADHESION_SAFE_TRAN = {
-    **_ADHESION_SAFE_RRT_CONNECT,
-    "temperature": 0.1,
-    "temperature_factor": 2.0,
-    "transition_normalisation": 1.0,
-    "transition_rejections": 1,
-}
-_ADHESION_SAFE_GOLD = {
-    **_ADHESION_SAFE_RRT_CONNECT,
-    "maximum_step_size": 1.0,
-    "golden_resets": 2,
-}
-_ADHESION_SAFE_LAZY = {
-    **_ADHESION_SAFE_RRT_CONNECT,
-    "lazy_dynamic_step_size": 0.2,
-}
+# Use the same suffix order as the adhesion-safe MoveIt planner manager.
+_ADHESION_SAFE_RRT_VARIANTS = (
+    ("BESTP", {"acceleration_neighbours": 4}),
+    ("TRAN", {
+        "temperature": 0.1,
+        "temperature_factor": 2.0,
+        "transition_normalisation": 1.0,
+        "transition_rejections": 1,
+    }),
+    ("LUCK", {}),
+    ("GOLD", {"maximum_step_size": 1.0, "golden_resets": 2}),
+    ("LAZY", {"lazy_dynamic_step_size": 0.2}),
+)
 
-_ADHESION_SAFE_PLANNER_CONFIGS = {
-    "AS_APF": {
-        "max_iterations": 1000,
-        "step_size": 0.25,
-        "attractive_gain": 1.0,
-    },
-    "AS_RRT_CONNECT": _ADHESION_SAFE_RRT_CONNECT,
-    "AS_RRT_CONNECT_BESTP": _ADHESION_SAFE_BESTP,
-    "AS_RRT_CONNECT_TRAN": _ADHESION_SAFE_TRAN,
-    "AS_RRT_CONNECT_BESTP_TRAN": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_TRAN,
-    },
-    "AS_RRT_CONNECT_LUCK": _ADHESION_SAFE_RRT_CONNECT,
-    "AS_RRT_CONNECT_BESTP_LUCK": _ADHESION_SAFE_BESTP,
-    "AS_RRT_CONNECT_TRAN_LUCK": _ADHESION_SAFE_TRAN,
-    "AS_RRT_CONNECT_BESTP_TRAN_LUCK": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_TRAN,
-    },
-    "AS_RRT_CONNECT_GOLD": _ADHESION_SAFE_GOLD,
-    "AS_RRT_CONNECT_BESTP_GOLD": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_GOLD,
-    },
-    "AS_RRT_CONNECT_TRAN_GOLD": {
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_GOLD,
-    },
-    "AS_RRT_CONNECT_BESTP_TRAN_GOLD": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_GOLD,
-    },
-    "AS_RRT_CONNECT_LUCK_GOLD": _ADHESION_SAFE_GOLD,
-    "AS_RRT_CONNECT_BESTP_LUCK_GOLD": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_GOLD,
-    },
-    "AS_RRT_CONNECT_TRAN_LUCK_GOLD": {
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_GOLD,
-    },
-    "AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_GOLD,
-    },
-    "AS_RRT_CONNECT_LAZY": _ADHESION_SAFE_LAZY,
-    "AS_RRT_CONNECT_BESTP_LAZY": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_TRAN_LAZY": {
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_BESTP_TRAN_LAZY": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_LUCK_LAZY": _ADHESION_SAFE_LAZY,
-    "AS_RRT_CONNECT_BESTP_LUCK_LAZY": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_TRAN_LUCK_LAZY": {
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_GOLD_LAZY": {
-        **_ADHESION_SAFE_GOLD,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_BESTP_GOLD_LAZY": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_GOLD,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_TRAN_GOLD_LAZY": {
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_GOLD,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_BESTP_TRAN_GOLD_LAZY": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_GOLD,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_LUCK_GOLD_LAZY": {
-        **_ADHESION_SAFE_GOLD,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_GOLD,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_TRAN_LUCK_GOLD_LAZY": {
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_GOLD,
-        **_ADHESION_SAFE_LAZY,
-    },
-    "AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_LAZY": {
-        **_ADHESION_SAFE_BESTP,
-        **_ADHESION_SAFE_TRAN,
-        **_ADHESION_SAFE_GOLD,
-        **_ADHESION_SAFE_LAZY,
-    },
-}
+
+def _build_adhesion_safe_planner_configs():
+    rrt_configs = {"AS_RRT_CONNECT": _ADHESION_SAFE_RRT_CONNECT}
+    for suffix, overrides in _ADHESION_SAFE_RRT_VARIANTS:
+        rrt_configs.update({
+            f"{planner_id}_{suffix}": {**settings, **overrides}
+            for planner_id, settings in rrt_configs.items()
+        })
+    baselines = {
+        "AS_APF": {
+            "max_iterations": 1000,
+            "step_size": 0.05,
+            "attractive_gain": 1.0,
+        },
+        **rrt_configs,
+    }
+    # The plugin inherits baseline settings for each tuned planner.
+    return {**baselines, **{f"{planner_id}_MEMPBGA": {} for planner_id in baselines}}
+
+
+_ADHESION_SAFE_PLANNER_CONFIGS = _build_adhesion_safe_planner_configs()
+
 
 import rclpy
 from geometry_msgs.msg import Point, Pose, PoseStamped, TransformStamped
@@ -931,6 +826,7 @@ class TrajSim2DNode(Node):
                     for adapter in planner_config["request_adapters"].split()
                     if adapter != "default_planner_request_adapters/AddTimeOptimalParameterization"
                 )
+                planner_config.update(_ADHESION_SAFE_SHARED_CONFIG)
                 planner_config["urdf_path"] = str(config_dir / "robot.urdf")
                 planner_config["planner_configs"] = planner_configs
                 planner_config["manipulator"] = {

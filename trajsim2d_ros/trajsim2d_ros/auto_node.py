@@ -16,7 +16,7 @@ class MoveitClient(Node):
     folder = "/home/ewalker/Code/TrajSim2D/example_environments/"
     ENVIRONMENTS = [folder + "1/world.canvas"]#,folder + "2/world.canvas",folder + "3/world.canvas",folder + "4/world.canvas",folder + "5/world.canvas",folder + "6/world.canvas",folder + "7/world.canvas",folder + "8/world.canvas",folder + "9/world.canvas"]
     PLANNERS = {
-        "adhesion_safe": ["AS_APF","AS_RRT_CONNECT"],
+        "adhesion_safe": ["AS_APF"]#,"AS_RRT_CONNECT","AS_APF_MEMPBGA"],
         #"ompl":["RRTConnectkConfigDefault"]
     }
 
@@ -24,7 +24,7 @@ class MoveitClient(Node):
         super().__init__("moveit_client")
         self.declare_parameter("results_folder", "/home/ewalker/Downloads/moveit/results/")
         self.declare_parameter("num_planning_attempts", 1)
-        self.declare_parameter("planning_time", 10.0)
+        self.declare_parameter("planning_time", 40.0)
         self.declare_parameter("goal_tolerance", 0.01)
         self.declare_parameter("group_name", "manipulator")
 
