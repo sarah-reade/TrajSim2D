@@ -14,9 +14,10 @@ from trajsim2d_ros.action import MoveitRequest, Simulation
 
 class MoveitClient(Node):
     folder = "/home/ewalker/Code/TrajSim2D/example_environments/"
-    ENVIRONMENTS = [folder + "1/world.canvas",folder + "2/world.canvas",folder + "3/world.canvas",folder + "4/world.canvas",folder + "5/world.canvas",folder + "6/world.canvas",folder + "7/world.canvas",folder + "8/world.canvas",folder + "9/world.canvas"]
+    ENVIRONMENTS = [folder + "1/world.canvas"]#,folder + "2/world.canvas",folder + "3/world.canvas",folder + "4/world.canvas",folder + "5/world.canvas",folder + "6/world.canvas",folder + "7/world.canvas",folder + "8/world.canvas",folder + "9/world.canvas"]
     PLANNERS = {
-        "adhesion_safe": ["APFReference"]
+        "adhesion_safe": ["AS_APF","AS_RRT_CONNECT"],
+        #"ompl":["RRTConnectkConfigDefault"]
     }
 
     def __init__(self):

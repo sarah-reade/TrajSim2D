@@ -795,7 +795,7 @@ class TrajSim2DNode(Node):
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
 
-    def _restart_moveit(self,refresh_config=True,pipeline_id="ompl") -> None:
+    def _restart_moveit(self,refresh_config=True,pipeline_id="adhesion_safe") -> None:
         self.get_logger().info("Restarting MoveIt")
 
         if refresh_config:
@@ -926,7 +926,11 @@ class TrajSim2DNode(Node):
                 ),
             }
             if is_adhesion_safe:
-                planner_config.update(deepcopy(_ADHESION_SAFE_SHARED_CONFIG))
+                planner_config["request_adapters"] = " ".join(
+                    adapter
+                    for adapter in planner_config["request_adapters"].split()
+                    if adapter != "default_planner_request_adapters/AddTimeOptimalParameterization"
+                )
                 planner_config["urdf_path"] = str(config_dir / "robot.urdf")
                 planner_config["planner_configs"] = planner_configs
                 planner_config["manipulator"] = {
