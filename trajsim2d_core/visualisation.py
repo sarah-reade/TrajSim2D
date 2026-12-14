@@ -135,7 +135,8 @@ def visualise_object(canvas,obj,color='red', alpha=0.5):
     return canvas.add_shape(obj,color,alpha)
 
 # update trajectory visualisation
-def update_trajectory_visualisation(time,canvas : GeometryCanvas,arm,trajectory,arm_ids,border=None,objs=None):
+def update_trajectory_visualisation(time,canvas : GeometryCanvas,arm,trajectory,arm_ids,border=None,objs=None,
+                                   *, joint_config=None):
     """
     @brief Update the visualisation to a specific time in the trajectory.
     @param time Time point to visualise.
@@ -148,14 +149,11 @@ def update_trajectory_visualisation(time,canvas : GeometryCanvas,arm,trajectory,
     
     @return new_arm_ids Updated list of shape IDs for the arm segments.
     @return done Boolean indicating if the trajectory has completed.
-    @return index of current state in trajectory
+    @return index of the first waypoint at or after time, clamped to the last waypoint
     """
     
-    # Find the index corresponding to the given time
-    index = np.searchsorted(trajectory.time, time)
-    if index >= len(trajectory.time):
-        index = len(trajectory.time) - 1
-        return arm_ids, True, index
+    index = min(np.searchsorted(trajectory.time, time), len(trajectory.time) - 1)
+    done = time >= trajectory.time[-1]
     
     # Remove existing arm shapes
     for id in arm_ids:
@@ -165,13 +163,14 @@ def update_trajectory_visualisation(time,canvas : GeometryCanvas,arm,trajectory,
             print("Warning: Tried to remove a None shape id.")
     
     # Visualise arm at the specified time
-    config = trajectory.q[index,:]
+    if joint_config is None:
+        joint_config, _ = trajectory.sample(time)
     
-    [new_arm_ids,_] = visualise_arm(canvas,arm,trajectory.base_tf,joint_config=config,color='black', alpha=0.5,border=border,objs=objs)
+    [new_arm_ids,_] = visualise_arm(canvas,arm,trajectory.base_tf,joint_config=joint_config,color='black', alpha=0.5,border=border,objs=objs)
     
     canvas.refresh()
     
-    return new_arm_ids, False, index
+    return new_arm_ids, done, index
 
 
 # Sync visualise trajectory

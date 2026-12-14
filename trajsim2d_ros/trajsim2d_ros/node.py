@@ -32,7 +32,8 @@ from trajsim2d_core.twodmanip import PlanarManipulator
 from trajsim2d_core.geometry_canvas import GeometryCanvas
 from trajsim2d_core.visualisation import initialise_visualisation, update_trajectory_visualisation
 from trajsim2d_ros.action import Simulation
-from trajsim2d_core.calculations import Trajectory, evaluate_trajectory_threaded,calculate_robot_state
+from trajsim2d_core.calculations import Trajectory, calculate_torque, evaluate_trajectory_threaded
+from trajsim2d_ros.trajectory import trajectory_from_message
 
 
 
@@ -77,7 +78,7 @@ class TrajSim2DNode(Node):
         self.efforts: Optional[np.ndarray] = None
         self.start_config: Optional[np.ndarray] = None
         self.goal_config: Optional[np.ndarray] = None
-        self.trajectory: Optional[List[Tuple[float, np.ndarray, np.ndarray]]] = None
+        self.trajectory: Optional[Trajectory] = None
         self.trajectory_start_time: Optional[float] = None
         self.save_location: Optional[Path] = Path("/tmp")
         self.state = self.VACANT
@@ -137,60 +138,16 @@ class TrajSim2DNode(Node):
         if self._pending_goal is not None:
             self.get_logger().warning("Ignoring trajectory while an action is running")
             return
-        expected = [f"joint_{index + 1}" for index in range(self.manipulator.n)]
-        names = list(message.joint_names)
-        if names != expected:
-            self.get_logger().error(
-                "JointTrajectory joint_names must be joint_1, joint_2, etc. in order"
-            )
-            return
-        if not message.points:
-            self.get_logger().error("JointTrajectory must contain at least one point")
+        try:
+            trajectory = trajectory_from_message(message, self.manipulator.n, self.base_transform)
+        except ValueError as error:
+            self.get_logger().error(str(error))
             return
 
-        points: List[Tuple[float, np.ndarray, np.ndarray]] = []
-        previous_time = -1.0
-        for point in message.points:
-            position = np.asarray(point.positions, dtype=float)
-            velocity = np.asarray(point.velocities, dtype=float)
-            if position.size != self.manipulator.n:
-                self.get_logger().error(
-                    "Each JointTrajectory point must contain every joint position"
-                )
-                return
-            if velocity.size not in (0, self.manipulator.n):
-                self.get_logger().error(
-                    "JointTrajectory velocities must be empty or contain every joint"
-                )
-                return
-            if velocity.size == 0:
-                velocity = np.zeros(self.manipulator.n, dtype=float)
-            point_time = float(point.time_from_start.sec) + (
-                float(point.time_from_start.nanosec) * 1e-9
-            )
-            if point_time <= previous_time:
-                self.get_logger().error(
-                    "JointTrajectory point times must be strictly increasing"
-                )
-                return
-            previous_time = point_time
-            points.append((point_time, position, velocity))
-            
-        time = np.asarray([t for t, _, _ in points], dtype=float)
-        q = np.asarray([position for _, position, _ in points], dtype=float)
-
-        self.trajectory = Trajectory(
-            time=time,
-            q=q,
-            base_tf=self.base_transform,
-            attachment_end=1,
-        )
-        
-        self.positions = points[0][1].copy()
-        self.velocities = points[0][2].copy()
-        
-        self.thread = evaluate_trajectory_threaded(self.trajectory, self.manipulator, self.obstacles)
-        
+        self.positions, self.velocities = trajectory.sample(0.0)
+        self.trajectory = trajectory
+        self.trajectory_start_time = None
+        self.thread = evaluate_trajectory_threaded(trajectory, self.manipulator, self.obstacles)
         self.state = self.SIMULATING
 
     def _load_environment(self, filename: Path) -> None:
@@ -349,7 +306,8 @@ class TrajSim2DNode(Node):
             # Visualise
             if self.state == self.SIMULATING:
                 self._advance_trajectory()
-            self._refresh_visualisation()
+            else:
+                self._refresh_visualisation()
             return
 
         request = self._pending_goal
@@ -466,9 +424,16 @@ class TrajSim2DNode(Node):
             
         
         elapsed = time.monotonic() - self.trajectory_start_time
-        
-        [self.arm_ids, done, index] = update_trajectory_visualisation(elapsed,self.canvas,self.manipulator,self.trajectory,self.arm_ids,border=self.border,objs=self.obstacles)
-        
+        done = elapsed >= self.trajectory.time[-1]
+        position, velocity = self.trajectory.sample(elapsed)
+        if not self.headless and (not done or not np.array_equal(position, self.positions)):
+            self.arm_ids, _, _ = update_trajectory_visualisation(
+                elapsed, self.canvas, self.manipulator, self.trajectory, self.arm_ids,
+                border=self.border, objs=self.obstacles, joint_config=position,
+            )
+        self.positions, self.velocities = position, velocity
+        self.efforts = calculate_torque(self.manipulator, self.trajectory.base_tf, position)
+
         if done:
             # check if calculation thread still running 
             if self.thread.is_alive():
@@ -480,10 +445,6 @@ class TrajSim2DNode(Node):
                 save_trajectory_to_file(foldername=foldername,trajectory=self.trajectory,manip=self.manipulator)
                 self._reset_robot_state()
                 self.state = self.IDLE
-        else:
-            [self.positions,self.velocities,self.efforts] = calculate_robot_state(self.manipulator,self.trajectory,index)
-            
-        return
 
     def _transforms(self, tfs: Sequence[np.ndarray], stamp) -> List[TransformStamped]:
         transforms = []

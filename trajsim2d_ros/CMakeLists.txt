@@ -28,6 +28,7 @@ install(FILES
   ${PROJECT_NAME}/moveit_launch.py
   ${PROJECT_NAME}/moveit_node.py
   ${PROJECT_NAME}/node.py
+  ${PROJECT_NAME}/trajectory.py
   ${PROJECT_NAME}/direct_trajectory_test_node.py
   DESTINATION ${PYTHON_INSTALL_DIR}/${PROJECT_NAME}
 )

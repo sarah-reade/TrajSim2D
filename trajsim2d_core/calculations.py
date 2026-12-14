@@ -68,16 +68,19 @@ class Trajectory:
     ## @param base_tf np.ndarray: Base transformation matrix.
     ## @param in_collision np.ndarray: Collision status at each time point.
     """
-    def __init__(self, time, q, base_tf, attachment_end):
+    def __init__(self, time, q, base_tf, attachment_end, *, waypoint_velocities=None, waypoint_accelerations=None):
         self.time = time                  # np.ndarray of shape (N,)
         self.q = q                        # np.ndarray of shape (N, n)
         self.base_tf = base_tf            # np.ndarray of shape (3, 3)
+        # Supplied knot derivatives are separate from the finite differences used by evaluation.
+        self.waypoint_velocities = waypoint_velocities
+        self.waypoint_accelerations = waypoint_accelerations
         
         N, n = self.q.shape
 
         # Initialize dependent quantities as arrays of the correct shape
         self.qdot = np.zeros((N-1, n), dtype=np.float64)      # shape (N-1, n)
-        self.qdotdot = np.zeros((N-2, n), dtype=np.float64)   # shape (N-2, n)
+        self.qdotdot = np.zeros((max(N-2, 0), n), dtype=np.float64)
         self.qdotdot_exceeded = np.zeros((N,), dtype=bool)  # shape (N,)
         self.tau = np.zeros((N, n), dtype=np.float64)         # shape (N, n)
         self.tau_exceeded = np.zeros((N,), dtype=bool)  # shape (N,)
@@ -85,6 +88,54 @@ class Trajectory:
         self.adhesion_exceeded = np.zeros((N,), dtype=bool)  # shape (N,)
         self.in_collision = np.zeros((N,), dtype=bool)  # shape (N,)
         self.attachment_end: int = attachment_end
+
+    def sample(self, time):
+        """Return the position and velocity at a playback time.
+
+        Interpolate each interval with quintic Hermite when both endpoint velocities
+        and accelerations are available, cubic Hermite with velocities alone, and
+        linear interpolation with positions alone. Missing knot data can be None.
+        """
+        if time < self.time[0]:
+            return self.q[0].copy(), np.zeros_like(self.q[0])
+        if time > self.time[-1]:
+            return self.q[-1].copy(), np.zeros_like(self.q[-1])
+
+        velocities = self.waypoint_velocities
+        if len(self.time) == 1:
+            velocity = velocities[0] if velocities is not None else None
+            return self.q[0].copy(), velocity.copy() if velocity is not None else np.zeros_like(self.q[0])
+
+        right = min(np.searchsorted(self.time, time, side="right"), len(self.time) - 1)
+        left = right - 1
+        dt = self.time[right] - self.time[left]
+        fraction = (time - self.time[left]) / dt
+        start = self.q[left]
+        displacement = self.q[right] - start
+        if velocities is None or velocities[left] is None or velocities[right] is None:
+            return start + fraction * displacement, displacement / dt
+
+        # Coefficients are in normalized time, with position relative to the first knot.
+        c1 = dt * velocities[left]
+        end_velocity = dt * velocities[right]
+        accelerations = self.waypoint_accelerations
+        if accelerations is None or accelerations[left] is None or accelerations[right] is None:
+            c2 = 3 * displacement - 2 * c1 - end_velocity
+            c3 = -2 * displacement + c1 + end_velocity
+            position = start + fraction * (c1 + fraction * (c2 + fraction * c3))
+            velocity = (c1 + fraction * (2 * c2 + fraction * 3 * c3)) / dt
+            return position, velocity
+
+        c2 = 0.5 * dt**2 * accelerations[left]
+        remaining_position = displacement - c1 - c2
+        remaining_velocity = end_velocity - c1 - 2 * c2
+        remaining_acceleration = dt**2 * accelerations[right] - 2 * c2
+        c3 = 10 * remaining_position - 4 * remaining_velocity + 0.5 * remaining_acceleration
+        c4 = -15 * remaining_position + 7 * remaining_velocity - remaining_acceleration
+        c5 = 6 * remaining_position - 3 * remaining_velocity + 0.5 * remaining_acceleration
+        position = start + fraction * (c1 + fraction * (c2 + fraction * (c3 + fraction * (c4 + fraction * c5))))
+        velocity = (c1 + fraction * (2 * c2 + fraction * (3 * c3 + fraction * (4 * c4 + fraction * 5 * c5)))) / dt
+        return position, velocity
         
     def info(self) -> str:
         """Return a readable summary of the trajectory."""
