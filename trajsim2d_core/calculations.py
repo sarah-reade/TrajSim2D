@@ -72,7 +72,7 @@ class Trajectory:
         self.time = time                  # np.ndarray of shape (N,)
         self.q = q                        # np.ndarray of shape (N, n)
         self.base_tf = base_tf            # np.ndarray of shape (3, 3)
-        # Supplied knot derivatives are separate from the finite differences used by evaluation.
+        # Supplied knot derivatives are used for playback and take priority for wrench evaluation.
         self.waypoint_velocities = waypoint_velocities
         self.waypoint_accelerations = waypoint_accelerations
         
@@ -160,6 +160,41 @@ def evaluate_path(path: Path, manip: PlanarManipulator):
     pass
 
 
+def _wrench_waypoint_derivatives(traj: Trajectory, dt):
+    """Align finite differences with the waypoints, then apply supplied derivatives."""
+    velocities = np.zeros_like(traj.q, dtype=float)
+    accelerations = np.zeros_like(velocities)
+    if dt.size:
+        velocities[0] = traj.qdot[0]
+        velocities[-1] = traj.qdot[-1]
+    if dt.size > 1:
+        previous_dt = dt[:-1, np.newaxis]
+        next_dt = dt[1:, np.newaxis]
+        # Interpolate the interval-midpoint velocities at each interior waypoint.
+        velocities[1:-1] = (
+            next_dt * traj.qdot[:-1] + previous_dt * traj.qdot[1:]
+        ) / (previous_dt + next_dt)
+        accelerations[1:-1] = traj.qdotdot
+        accelerations[0] = traj.qdotdot[0]
+        accelerations[-1] = traj.qdotdot[-1]
+        velocities[0] -= 0.5 * dt[0] * accelerations[0]
+        velocities[-1] += 0.5 * dt[-1] * accelerations[-1]
+
+    for estimated, supplied in (
+        (velocities, traj.waypoint_velocities),
+        (accelerations, traj.waypoint_accelerations),
+    ):
+        if supplied is not None:
+            for index, derivative in enumerate(supplied):
+                if derivative is not None:
+                    # Keep malformed rows from broadcasting into every joint.
+                    if np.shape(derivative) != (traj.q.shape[1],):
+                        raise ValueError("Waypoint derivatives must contain one value per joint.")
+                    estimated[index] = derivative
+
+    return velocities, accelerations
+
+
 
 # calculate outputs based on trajectory
 def evaluate_trajectory(traj: Trajectory, manip: PlanarManipulator, obj=None):
@@ -185,6 +220,7 @@ def evaluate_trajectory(traj: Trajectory, manip: PlanarManipulator, obj=None):
     dqdot = calc_array_diff_array(traj.qdot)
     dqdt = get_array_midpoints(dt)
     traj.qdotdot = dqdot / dqdt[:, np.newaxis]
+    velocities, accelerations = _wrench_waypoint_derivatives(traj, dt)
     
     ## for all timepoints
     for i in range(len(traj.time)):
@@ -193,7 +229,10 @@ def evaluate_trajectory(traj: Trajectory, manip: PlanarManipulator, obj=None):
         traj.tau[i] = calculate_torque(manip, traj.base_tf, traj.q[i])
 
         # calculate base wrench force
-        traj.base_wrench[i] = calculate_base_wrench_force(manip=manip, base_tf=traj.base_tf, q=traj.q[i], tau=traj.tau[i])
+        traj.base_wrench[i] = calculate_base_wrench_force(
+            manip, traj.base_tf, traj.q[i],
+            qdot=velocities[i], qdotdot=accelerations[i], tau=traj.tau[i],
+        )
         traj.adhesion_exceeded[i] = adhesion_exceeded(traj.base_wrench[i],manip.end_effector)
     
         # check if in collision
@@ -224,6 +263,7 @@ def calculate_robot_state(manip:PlanarManipulator,traj:Trajectory,index):
     return q,qdot,tau
 
 def adhesion_exceeded(base_wrench,ee):
+    """Return True when the wrench is within the existing adhesion limits."""
     # check normal force does not exceed adhesion
     if base_wrench[1] > ee.adhesion:
         return False
@@ -352,22 +392,18 @@ def calculate_torque_effect(m_j, pos_i, pos_j, g= -9.81):
 
 # calculate base wrench force
 def calculate_base_wrench_force(manip: PlanarManipulator, base_tf, q, qdot=None, qdotdot=None, tau = None, tfs = None):
-    """
-    ## @brief Computes the base wrench for of the manipulator
-    ##
-    ## This function calculates the base wrench force of the manipulator, based on the parameters of the manipulator and torque of the joints
-    ##
-    ## @param manip 2dManip: Manipulator object (supplying: gravity in base frame, pose 
-    ## of each link, mass of each link, Jacobian, and torque).
-    ## @param q List[float]: Joint angles [q1, q2, ..., qn] in radians.
-    ## @return Tuple[float, float, float]: (Zx, Zy, theta) .
+    """Return the load (Fx, Fy, Mz) at the origin of the fixed base frame.
+
+    The legacy gravity wrench includes static joint torque. The motion-induced
+    wrench uses the same point masses, with each moving mass at its distal joint
+    or at the tip. Omitted joint velocities or accelerations are treated as zero.
     """
     
     assert len(q) == manip.n, f"Expected {manip.n} joint angles, got {len(q)}"
     assert len(manip.link_masses) == manip.n + 1, "Link masses length mismatch"
 
     if tau is None:
-        tau = calculate_torque(manip, base_tf, q, qdot, qdotdot)
+        tau = calculate_torque(manip, base_tf, q)
     else:
         assert len(tau) == manip.n, f"Expected {manip.n} joint torques, got {len(tau)}"
 
@@ -383,8 +419,7 @@ def calculate_base_wrench_force(manip: PlanarManipulator, base_tf, q, qdot=None,
     # Wrench 
     W = np.zeros(3)
     
-    # Rotation from world to base frame    
-    R_world_to_base = base_tf[0:2,0:2]
+    world_to_base = base_tf[:2, :2].T
     
     # for each joint
     for i in range(0, manip.n+1):
@@ -392,7 +427,7 @@ def calculate_base_wrench_force(manip: PlanarManipulator, base_tf, q, qdot=None,
         f_i =  manip.link_masses[i] * g
         
         ## Rotate force into base frame
-        f_i = R_world_to_base.T @ f_i
+        f_i = world_to_base @ f_i
         
         ## Calculate torque at base due to this force
         base_tau = calculate_torque_effect(manip.link_masses[i],base_tf[0:2,2],tfs[i][0:2,2],g[1])
@@ -404,7 +439,29 @@ def calculate_base_wrench_force(manip: PlanarManipulator, base_tf, q, qdot=None,
         W[1] += f_i[1]
         W[2] += base_tau
         
-    
-        
+    if qdot is None and qdotdot is None:
+        return W
+
+    joint_velocities = np.zeros(manip.n) if qdot is None else np.asarray(qdot, dtype=float)
+    joint_accelerations = np.zeros(manip.n) if qdotdot is None else np.asarray(qdotdot, dtype=float)
+    for name, derivative in (("qdot", joint_velocities), ("qdotdot", joint_accelerations)):
+        if derivative.shape != (manip.n,) or not np.isfinite(derivative).all():
+            raise ValueError(f"{name} must contain {manip.n} finite joint values.")
+
+    # Forward kinematics rotates by -q, so the physical angular rates have opposite signs.
+    angular_velocities = -np.cumsum(joint_velocities)
+    angular_accelerations = -np.cumsum(joint_accelerations)
+    point_acceleration = np.zeros(2)
+    base_origin = base_tf[:2, 2]
+    for index, (omega, alpha) in enumerate(zip(angular_velocities, angular_accelerations)):
+        point = tfs[index + 1][:2, 2]
+        segment = point - tfs[index][:2, 2]
+        tangent = np.array([-segment[1], segment[0]])
+        point_acceleration += alpha * tangent - omega**2 * segment
+        force = -manip.link_masses[index + 1] * point_acceleration
+        moment_arm = point - base_origin
+        W[:2] += world_to_base @ force
+        W[2] += moment_arm[0] * force[1] - moment_arm[1] * force[0]
+
     return W
 

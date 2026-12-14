@@ -17,10 +17,14 @@
 ## >>> pytest tests/test_calculations.py
 ###############################################################################
 
+import csv
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import time
 import unittest
 from trajsim2d_core.twodmanip import PlanarManipulator
 from trajsim2d_core.calculations import calculate_static_torque, calculate_base_wrench_force, evaluate_trajectory, Trajectory
+from trajsim2d_core.file_parser import save_trajectory_to_file
 import numpy as np
 
 
@@ -314,8 +318,47 @@ class test_calculate_base_wrench_force(unittest.TestCase):
         self.assertAlmostEqual(W[0], expected_fx, places=5)   # Fx
         self.assertAlmostEqual(W[1], expected_fy, places=5)   # Fy
         self.assertAlmostEqual(W[2], expected_tau, places=5)  # Base torque
-        
-        
+
+    def test_one_link_motion_loads(self):
+        arm = PlanarManipulator(
+            n=1, base_offset=0.5, link_lengths=[2.0], link_masses=[0.4, 1.5],
+            link_width=0.12, joint_radius=0.08,
+        )
+        base_tf = np.eye(3)
+        static = calculate_base_wrench_force(arm, base_tf, [0.0])
+        centripetal = calculate_base_wrench_force(arm, base_tf, [0.0], qdot=[3.0])
+        tangential = calculate_base_wrench_force(arm, base_tf, [0.0], qdotdot=[2.0])
+        np.testing.assert_allclose(centripetal - static, [0.0, 27.0, 0.0])
+        np.testing.assert_allclose(tangential - static, [-6.0, 0.0, 15.0])
+
+    def test_rotated_translated_two_link_motion_loads(self):
+        arm = PlanarManipulator(
+            n=2, base_offset=0.5, link_lengths=[2.0, 1.5], link_masses=[0.4, 1.5, 0.2],
+            link_width=0.12, joint_radius=0.08,
+        )
+        base_tf = np.array([[0.0, -1.0, 4.0], [1.0, 0.0, -2.0], [0.0, 0.0, 1.0]])
+        q = [0.0, np.pi / 2]
+        static = calculate_base_wrench_force(arm, base_tf, q)
+        stationary = calculate_base_wrench_force(arm, base_tf, q, [0.0, 0.0], [0.0, 0.0])
+        np.testing.assert_array_equal(stationary, static)
+
+        dynamic = calculate_base_wrench_force(
+            arm, base_tf, q, [2.0, 1.0], [3.0, -4.0],
+            tau=calculate_static_torque(arm, base_tf, q),
+            tfs=arm.forward_kinematics(base_tf, q),
+        )
+        # In base coordinates, the moving masses exert (-9, 12) at (0, 2.5)
+        # and (1.5, 1.3) at (1.5, 2.5).
+        np.testing.assert_allclose(dynamic - static, [-7.5, 13.3, 20.7])
+
+    def test_invalid_motion_derivatives(self):
+        arm = PlanarManipulator(n=1, link_lengths=[2.0], link_masses=[0.4, 1.5])
+        with self.assertRaisesRegex(ValueError, "qdot must contain 1 finite joint values"):
+            calculate_base_wrench_force(arm, np.eye(3), [0.0], qdot=[np.nan])
+        with self.assertRaisesRegex(ValueError, "qdotdot must contain 1 finite joint values"):
+            calculate_base_wrench_force(arm, np.eye(3), [0.0], qdotdot=[[0.0]])
+
+
 class TestTrajectoryEvaluation(unittest.TestCase):
     def setUp(self):
         # Simple 1-link manipulator
@@ -329,7 +372,12 @@ class TestTrajectoryEvaluation(unittest.TestCase):
             n=1,
             base_offset=self.base_offset,
             link_lengths=self.link_length,
-            link_masses=self.link_mass
+            link_masses=self.link_mass,
+            link_width=0.12,
+            joint_radius=0.08,
+            adhesion=5.0,
+            friction=0.5,
+            ee_width=0.5,
         )
 
         # Simple trajectory: 3 time points
@@ -376,7 +424,58 @@ class TestTrajectoryEvaluation(unittest.TestCase):
             # Limits are not exceeded for this static trajectory
             self.assertFalse(self.traj.qdotdot_exceeded[i])
             self.assertFalse(self.traj.tau_exceeded[i])
-        
+
+    def test_nonuniform_waypoints_use_supplied_derivatives_and_estimate_missing_rows(self):
+        times = np.array([0.0, 0.5, 2.0])
+        traj = Trajectory(
+            times, (times**2)[:, None], self.base_tf, self.attachment_end,
+            waypoint_velocities=[None, None, [3.0]],
+            waypoint_accelerations=[[1.0], None, [0.0]],
+        )
+        evaluate_trajectory(traj, self.manip)
+        for index, (velocity, acceleration) in enumerate([(0.0, 1.0), (1.0, 2.0), (3.0, 0.0)]):
+            with self.subTest(index=index):
+                q = traj.q[index]
+                expected = calculate_base_wrench_force(
+                    self.manip, self.base_tf, q, [velocity], [acceleration],
+                )
+                np.testing.assert_allclose(traj.base_wrench[index], expected)
+                np.testing.assert_allclose(traj.tau[index], calculate_static_torque(self.manip, self.base_tf, q))
+
+        # Endpoint estimates recover the true derivatives of the quadratic on uneven intervals.
+        traj.waypoint_velocities = None
+        traj.waypoint_accelerations = None
+        evaluate_trajectory(traj, self.manip)
+        for index, time in enumerate(times):
+            expected = calculate_base_wrench_force(self.manip, self.base_tf, traj.q[index], [2.0 * time], [2.0])
+            np.testing.assert_allclose(traj.base_wrench[index], expected)
+
+    def test_short_trajectories(self):
+        for times, positions, velocity in (([0.0], [[0.0]], 0.0), ([0.0, 0.5], [[0.0], [1.0]], 2.0)):
+            with self.subTest(times=times):
+                traj = Trajectory(np.array(times), np.array(positions), self.base_tf, self.attachment_end)
+                evaluate_trajectory(traj, self.manip)
+                for index, q in enumerate(traj.q):
+                    expected = calculate_base_wrench_force(self.manip, self.base_tf, q, [velocity], [0.0])
+                    np.testing.assert_allclose(traj.base_wrench[index], expected)
+
+    def test_dynamic_wrench_changes_adhesion_and_is_exported(self):
+        self.traj.waypoint_velocities = np.array([[0.0], [4.0], [0.0]])
+        self.traj.waypoint_accelerations = np.zeros((3, 1))
+        evaluate_trajectory(self.traj, self.manip)
+        np.testing.assert_array_equal(self.traj.adhesion_exceeded, [True, False, True])
+        np.testing.assert_allclose(self.traj.base_wrench[1], [0.0, sum(self.link_mass) * self.g + 48.0, 0.0])
+
+        with TemporaryDirectory() as folder:
+            save_trajectory_to_file(folder, self.traj, self.manip)
+            with (Path(folder) / "trajectory.csv").open(newline="") as csv_file:
+                rows = list(csv.DictReader(csv_file))
+        np.testing.assert_allclose(
+            [[float(row[name]) for name in ("Fx", "Fy", "Mz")] for row in rows],
+            self.traj.base_wrench,
+        )
+        self.assertEqual([row["adhesion_exceeded"] for row in rows], ["True", "False", "True"])
+
     
 if __name__ == '__main__':
     unittest.main()
