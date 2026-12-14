@@ -34,6 +34,7 @@ def generate_launch_description():
         launch_arguments={
             "save_planner_diagnostics": LaunchConfiguration("save_planner_diagnostics"),
             "retime_validated_apf_path": LaunchConfiguration("retime_validated_apf_path"),
+            "apf_retiming_budget_s": LaunchConfiguration("apf_retiming_budget_s"),
         }.items(),
     )
 
@@ -63,6 +64,7 @@ def generate_launch_description():
         DeclareLaunchArgument("results_folder", default_value="/home/ewalker/Downloads/moveit/results/"),
         DeclareLaunchArgument("save_planner_diagnostics", default_value="false"),
         DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
+        DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
         shutdown_on_auto_exit,
         moveit_launch,
         auto_node,

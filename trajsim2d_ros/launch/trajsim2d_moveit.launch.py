@@ -10,6 +10,7 @@ def generate_launch_description():
         [DeclareLaunchArgument("save_planner_diagnostics", default_value="false",
                                description="Save adhesion-safe planner diagnostics in each result folder"),
          DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
+         DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
          Node(package="trajsim2d_ros", executable="trajsim2d_moveit_node", output="screen",
               parameters=[{
                   "display_trajectory": True,
@@ -18,6 +19,9 @@ def generate_launch_description():
                   ),
                   "retime_validated_apf_path": ParameterValue(
                       LaunchConfiguration("retime_validated_apf_path"), value_type=bool
+                  ),
+                  "apf_retiming_budget_s": ParameterValue(
+                      LaunchConfiguration("apf_retiming_budget_s"), value_type=float
                   ),
               }], respawn=True),
          Node(package="trajsim2d_ros", executable="moveit_launch_node", output="screen"),

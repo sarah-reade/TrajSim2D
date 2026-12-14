@@ -78,6 +78,8 @@ under the existing environment and planner results folders.
 APF retiming defaults to enabled. Pass `retime_validated_apf_path:=false`
 to the parallel benchmark, single benchmark, or interactive MoveIt launch
 to compare the original APF timing.
+Use `apf_retiming_budget_s:=2.5` to set the retiming budget in seconds. The
+budget defaults to 2.5 seconds and is capped by the planning request's remaining time.
 
 ### Adhesion-safe planner diagnostics
 

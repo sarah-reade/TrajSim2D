@@ -77,11 +77,13 @@ def _launch_jobs(context):
     results_folder = LaunchConfiguration("results_folder").perform(context)
     save_planner_diagnostics = LaunchConfiguration("save_planner_diagnostics").perform(context)
     retime_apf = LaunchConfiguration("retime_validated_apf_path").perform(context)
+    retiming_budget = LaunchConfiguration("apf_retiming_budget_s").perform(context)
     shared_args = [
         f"planning_time:={planning_time}",
         f"repeats:={repeats}",
         f"save_planner_diagnostics:={save_planner_diagnostics}",
         f"retime_validated_apf_path:={retime_apf}",
+        f"apf_retiming_budget_s:={retiming_budget}",
     ]
     if results_folder:
         shared_args.append(f"results_folder:={results_folder}")
@@ -132,5 +134,6 @@ def generate_launch_description():
         DeclareLaunchArgument("results_folder", default_value=""),
         DeclareLaunchArgument("save_planner_diagnostics", default_value="false"),
         DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
+        DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
         OpaqueFunction(function=_launch_jobs),
     ])
