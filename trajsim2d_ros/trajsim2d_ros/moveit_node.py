@@ -20,8 +20,8 @@ from collections.abc import Mapping
 
 _ADHESION_SAFE_SHARED_CONFIG = {
     "dynamic_step_size": 0.05,
-    "maximum_edge_duration": 3.0,
-    "initial_horizon": 3,
+    "maximum_edge_duration": 1.0,
+    "initial_horizon": 10,
     "position_tolerance": 0.0001,
     "minimum_clearance": 0.0,
     "minimum_adhesion": 0.1,
@@ -37,8 +37,8 @@ _ADHESION_SAFE_SHARED_CONFIG = {
 }
 
 _ADHESION_SAFE_RRT_CONNECT = {
-    "max_iterations": 1000,
-    "step_size": 0.25,
+    "max_iterations": 10000,
+    "step_size": 0.05,
     "position_neighbours": 12,
     "velocity_neighbours": 6,
     "seed": 0,
@@ -57,6 +57,20 @@ _ADHESION_SAFE_RRT_VARIANTS = (
     ("LAZY", {"lazy_dynamic_step_size": 0.2}),
 )
 
+_ADHESION_SAFE_MEMPBGA_CONFIG = {
+    "mempbga_subpopulations": 4,
+    "mempbga_population_size": 6,
+    "mempbga_parents": 2,
+    "mempbga_children": 2,
+    "mempbga_mutation_rate": 0.1,
+    "mempbga_inner_iterations": 1,
+    "mempbga_outer_iterations": 4,
+    "mempbga_budget_fraction": 0.65,
+    "mempbga_step_size_min_scale": 0.1,
+    "mempbga_step_size_max_scale": 10.0,
+    "mempbga_step_size_bits": 8,
+}
+
 
 def _build_adhesion_safe_planner_configs():
     rrt_configs = {"AS_RRT_CONNECT": _ADHESION_SAFE_RRT_CONNECT}
@@ -68,13 +82,17 @@ def _build_adhesion_safe_planner_configs():
     baselines = {
         "AS_APF": {
             "max_iterations": 1000,
-            "step_size": 0.05,
+            "step_size": 0.01,
             "attractive_gain": 1.0,
         },
         **rrt_configs,
     }
     # The plugin inherits baseline settings for each tuned planner.
-    return {**baselines, **{f"{planner_id}_MEMPBGA": {} for planner_id in baselines}}
+    tuned = {
+        f"{planner_id}_MEMPBGA": _ADHESION_SAFE_MEMPBGA_CONFIG.copy()
+        for planner_id in baselines
+    }
+    return {**baselines, **tuned}
 
 
 _ADHESION_SAFE_PLANNER_CONFIGS = _build_adhesion_safe_planner_configs()

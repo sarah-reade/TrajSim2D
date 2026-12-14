@@ -14,19 +14,23 @@ from trajsim2d_ros.action import MoveitRequest, Simulation
 
 class MoveitClient(Node):
     folder = "/home/ewalker/Code/TrajSim2D/example_environments/"
-    ENVIRONMENTS = [folder + "1/world.canvas"]#,folder + "2/world.canvas",folder + "3/world.canvas",folder + "4/world.canvas",folder + "5/world.canvas",folder + "6/world.canvas",folder + "7/world.canvas",folder + "8/world.canvas",folder + "9/world.canvas"]
+    ENVIRONMENTS = [folder + "1/world.canvas",
+                    folder + "2/world.canvas",folder + "3/world.canvas",folder + "4/world.canvas",folder + "5/world.canvas",folder + "6/world.canvas",folder + "7/world.canvas",folder + "8/world.canvas",folder + "9/world.canvas"]
     PLANNERS = {
-        "adhesion_safe": ["AS_APF"]#,"AS_RRT_CONNECT","AS_APF_MEMPBGA"],
-        #"ompl":["RRTConnectkConfigDefault"]
+        "ompl":["RRTConnectkConfigDefault"],
+        "adhesion_safe": ["AS_RRT_CONNECT","AS_APF"]#,"AS_APF_MEMPBGA"],
+        
     }
 
     def __init__(self):
         super().__init__("moveit_client")
         self.declare_parameter("results_folder", "/home/ewalker/Downloads/moveit/results/")
         self.declare_parameter("num_planning_attempts", 1)
-        self.declare_parameter("planning_time", 40.0)
+        self.declare_parameter("planning_time", 1200.0)
         self.declare_parameter("goal_tolerance", 0.01)
         self.declare_parameter("group_name", "manipulator")
+        
+        self.repeats = 10
 
         self.results_folder = self.get_parameter("results_folder").value
         self.num_planning_attempts = self.get_parameter("num_planning_attempts").value
@@ -177,23 +181,24 @@ class MoveitClient(Node):
                         if skip: 
                             break
                         
-                        try:
-                            if self.get_sim_node_state() == "VACANT":
-                                self.get_logger().error(f"Simulation Vacant After Loading: {env}")
-                                skip = True
-                                continue
+                        for i in range(self.repeats):
+                            try:
+                                if self.get_sim_node_state() == "VACANT":
+                                    self.get_logger().error(f"Simulation Vacant After Loading: {env}")
+                                    skip = True
+                                    continue
+                                    
+                                while self.get_sim_node_state() != "IDLE":
+                                    self.get_logger().info(f"Waiting for simulation to become idle. Simulation node state: {self.sim_node_state}")
                                 
-                            while self.get_sim_node_state() != "IDLE":
-                                self.get_logger().info(f"Waiting for simulation to become idle. Simulation node state: {self.sim_node_state}")
-                            
-                            request = self.build_motion_plan_request(pipeline,planner)
-                            foldername = self.generate_folder(env,planner)
-                            self.send_moveit_goal(request,foldername)
-                        except Exception as ex:
-                            self.get_logger().error(
-                                f"Failed to process environment '{env}' "
-                                f"with pipeline '{pipeline}' and planner '{planner}': {ex}"
-                            )
+                                request = self.build_motion_plan_request(pipeline,planner)
+                                foldername = self.generate_folder(env,planner)
+                                self.send_moveit_goal(request,foldername)
+                            except Exception as ex:
+                                self.get_logger().error(
+                                    f"Failed to process environment '{env}' "
+                                    f"with pipeline '{pipeline}' and planner '{planner}': {ex}"
+                                )
                         
         
         while self.get_sim_node_state() != "IDLE":
