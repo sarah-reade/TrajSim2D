@@ -336,6 +336,7 @@ class TrajSim2DNode(Node):
         self.declare_parameter("planning_scene_response_timeout", 10.0)
         self.declare_parameter("save_planner_diagnostics", False)
         self._save_planner_diagnostics = self.get_parameter("save_planner_diagnostics").value
+        self.declare_parameter("retime_validated_apf_path", True)
 
         self.canvas = None
         self.frame_id = str(self.get_parameter("frame_id").value)
@@ -861,6 +862,7 @@ class TrajSim2DNode(Node):
                 )
                 planner_config.update(_ADHESION_SAFE_SHARED_CONFIG)
                 planner_config["save_planner_diagnostics"] = self._save_planner_diagnostics
+                planner_config["retime_validated_apf_path"] = self.get_parameter("retime_validated_apf_path").value
                 planner_config["urdf_path"] = str(config_dir / "robot.urdf")
                 planner_config["planner_configs"] = planner_configs
                 planner_config["manipulator"] = {

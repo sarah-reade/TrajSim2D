@@ -75,6 +75,10 @@ file's directory. Each environment and planner pair gets three requests,
 each with a 30-second planning time limit. Each attempt has its own directory
 under the existing environment and planner results folders.
 
+APF retiming defaults to enabled. Pass `retime_validated_apf_path:=false`
+to the parallel benchmark, single benchmark, or interactive MoveIt launch
+to compare the original APF timing.
+
 ### Adhesion-safe planner diagnostics
 
 Add `save_planner_diagnostics:=true` to the parallel benchmark, single
