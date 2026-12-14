@@ -333,6 +333,7 @@ class TrajSim2DNode(Node):
         self.declare_parameter("goal_tolerance", 0.01)
         self.declare_parameter("robot_description", "")
         self.declare_parameter("display_trajectory", False)
+        self.declare_parameter("planning_scene_response_timeout", 10.0)
 
         self.canvas = None
         self.frame_id = str(self.get_parameter("frame_id").value)
@@ -344,6 +345,11 @@ class TrajSim2DNode(Node):
         if self.goal_tolerance <= 0.0:
             raise ValueError("goal tolerance must be positive")
         self.display_trajectory = bool(self.get_parameter("display_trajectory").value)
+        self.planning_scene_response_timeout = float(
+            self.get_parameter("planning_scene_response_timeout").value
+        )
+        if not math.isfinite(self.planning_scene_response_timeout) or self.planning_scene_response_timeout <= 0:
+            raise ValueError("planning_scene_response_timeout must be finite and positive")
 
         self._eval_thread: Optional[threading.Thread] = None
         self.manipulator: Optional[PlanarManipulator] = None
@@ -384,6 +390,7 @@ class TrajSim2DNode(Node):
         self._planning_scene_set = None
         self._planning_scene_request_pending = False
         self._planning_scene_future = None
+        self._planning_scene_deadline = None
         self._moveit_error = None
         self._moveit_scene_object_ids = set()
 
@@ -1510,10 +1517,23 @@ class TrajSim2DNode(Node):
     ) -> None:
 
         if self._planning_scene_request_pending:
+            future = self._planning_scene_future
+            if future.done():
+                self._planning_scene_response_callback(future)
+            elif time.monotonic() >= self._planning_scene_deadline:
+                self._planning_scene_client.remove_pending_request(future)
+                self._planning_scene_request_pending = False
+                self._planning_scene_future = None
+                self._moveit_error = (
+                    "PLANNING_SCENE_RESPONSE_TIMEOUT: no response from /apply_planning_scene "
+                    f"within {self.planning_scene_response_timeout:g} s"
+                )
+            else:
+                time.sleep(0.01)
             return
 
         if not self._planning_scene_client.wait_for_service(timeout_sec=10.0):
-            self._moveit_error = "Planning_Scene_Server_Not_Available"
+            self._moveit_error = "PLANNING_SCENE_SERVICE_UNAVAILABLE: /apply_planning_scene not ready within 10 s"
             return
 
         service_request = ApplyPlanningScene.Request()
@@ -1527,9 +1547,8 @@ class TrajSim2DNode(Node):
                 service_request
             )
             self._planning_scene_future = future
-            future.add_done_callback(
-                self._planning_scene_response_callback
-            )
+            # Consume the reply on the main loop so it cannot race the timeout.
+            self._planning_scene_deadline = time.monotonic() + self.planning_scene_response_timeout
 
         except Exception as exc:
             self._planning_scene_request_pending = False
@@ -1540,6 +1559,7 @@ class TrajSim2DNode(Node):
     
     def _planning_scene_response_callback(self, future) -> None:
         self._planning_scene_request_pending = False
+        self._planning_scene_future = None
 
         try:
             response = future.result()
@@ -1826,8 +1846,7 @@ class TrajSim2DNode(Node):
     
     def _fail_moveit_request(self, error: str) -> None:
         self._pending_goal_error = "MOVEIT_ERROR_" + error
-
-        # False is a terminal sentinel in the controller loop below.
+        self.state = self.IDLE
         self._pending_goal = None
     
     def _main_loop(self) -> None:

@@ -39,6 +39,12 @@ colcon build --packages-select trajsim2d_ros --symlink-install
 ros2 run trajsim2d_ros trajsim2d_node
 ```
 
+The MoveIt node waits up to 10 seconds for `/apply_planning_scene` to become
+available. After sending the scene, it waits for the separate
+`planning_scene_response_timeout` node parameter (default 10 seconds). If
+either wait expires, the node logs which wait timed out, fails the current
+planning action, and returns to `IDLE`.
+
 ### Parallel MoveIt benchmark
 
 Save a config such as `benchmarks.yaml` alongside the numbered environment
