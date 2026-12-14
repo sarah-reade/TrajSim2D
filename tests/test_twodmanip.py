@@ -235,6 +235,14 @@ class TestPlanarManipulatorUrdfPersistence(unittest.TestCase):
         self.assertIsNotNone(joint_origin)
         self.assertEqual(joint_origin.attrib["xyz"], "0 1.0 0")
 
+        for name, mass, length in (("base_link", 0.4, 0.2), ("link_1", 1.2, 1.0), ("link_2", 0.8, 0.75)):
+            inertial = root.find(f"./link[@name='{name}']/inertial")
+            self.assertEqual(float(inertial.find("mass").attrib["value"]), mass)
+            self.assertEqual(float(inertial.find("origin").attrib["xyz"].split()[1]), length / 2)
+            self.assertAlmostEqual(
+                float(inertial.find("inertia").attrib["izz"]), mass * (length**2 + 0.15**2) / 12
+            )
+
 
 if __name__ == '__main__':
     unittest.main()

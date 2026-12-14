@@ -186,6 +186,18 @@ class PlanarManipulator:
         # not overlapped by the link geometry.
         thin_depth = 0.01
 
+        def add_inertial(link, mass, length, width):
+            # Approximate the link as a uniform thin box along local +Y.
+            inertial = ET.SubElement(link, "inertial")
+            ET.SubElement(inertial, "origin", {"xyz": f"0 {length / 2} 0"})
+            ET.SubElement(inertial, "mass", {"value": str(float(mass))})
+            ET.SubElement(inertial, "inertia", {
+                "ixx": str(mass * (length**2 + thin_depth**2) / 12),
+                "iyy": str(mass * (width**2 + thin_depth**2) / 12),
+                "izz": str(mass * (width**2 + length**2) / 12),
+                "ixy": "0", "ixz": "0", "iyz": "0",
+            })
+
         def add_box_geometry(link, length, centre_y, width, collision_flag = True):
             length = max(float(length), 1e-6)
             visual = ET.SubElement(link, "visual")
@@ -226,6 +238,7 @@ class PlanarManipulator:
         base_length = max(float(self.base_offset) - float(self.joint_radius), 1e-6)
         base_width = float(np.asarray(self.link_width).flat[0])
         add_box_geometry(base_link, base_length, base_length / 2.0, base_width)
+        add_inertial(base_link, self.link_masses[0], float(self.base_offset), base_width)
 
         for index in range(self.n):
             parent_name = "base_link" if index == 0 else f"link_{index}"
@@ -233,6 +246,7 @@ class PlanarManipulator:
             child_link = ET.SubElement(robot, "link", {"name": child_name})
             width_values = np.asarray(self.link_width).ravel()
             width = float(width_values[0] if width_values.size == 1 else width_values[index])
+            add_inertial(child_link, self.link_masses[index + 1], float(self.link_lengths[index]), width)
             if index < self.n - 1:
                 link_length = float(self.link_lengths[index]) - 2.0 * float(self.joint_radius)
                 add_box_geometry(child_link, link_length, float(self.link_lengths[index]) / 2.0, width, not index == 0)

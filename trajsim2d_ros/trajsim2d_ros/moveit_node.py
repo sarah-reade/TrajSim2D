@@ -33,7 +33,6 @@ _ADHESION_SAFE_SHARED_CONFIG = {
     "potential_cap": 10.0,
     "default_acceleration": 1.0,
     "jerk_limit": 8.0,
-    "gravity": [0.0, 0.0, -9.81],
 }
 
 _ADHESION_SAFE_RRT_CONNECT = {
@@ -64,7 +63,7 @@ _ADHESION_SAFE_MEMPBGA_CONFIG = {
     "mempbga_children": 2,
     "mempbga_mutation_rate": 0.1,
     "mempbga_inner_iterations": 1,
-    "mempbga_outer_iterations": 4,
+    "mempbga_outer_iterations": 10,
     "mempbga_budget_fraction": 0.65,
     "mempbga_step_size_min_scale": 0.1,
     "mempbga_step_size_max_scale": 10.0,
@@ -842,6 +841,9 @@ class TrajSim2DNode(Node):
                     if adapter != "default_planner_request_adapters/AddTimeOptimalParameterization"
                 )
                 planner_config.update(_ADHESION_SAFE_SHARED_CONFIG)
+                # MoveIt's fixed root coincides with the simulator's base frame.
+                gravity_xy = self.base_transform[:2, :2].T @ np.array([0.0, -9.81])
+                planner_config["gravity"] = [*gravity_xy.tolist(), 0.0]
                 planner_config["save_planner_diagnostics"] = self._save_planner_diagnostics
                 planner_config["retime_validated_apf_path"] = self.get_parameter("retime_validated_apf_path").value
                 planner_config["apf_retiming_budget_s"] = self.get_parameter("apf_retiming_budget_s").value
