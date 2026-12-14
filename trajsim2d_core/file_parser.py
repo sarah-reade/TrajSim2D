@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
-from trajsim2d_core.calculations import Trajectory
+from trajsim2d_core.calculations import Trajectory, adhesion_margins
 from trajsim2d_core.twodmanip import PlanarManipulator
 import numpy as np
 import os
@@ -230,7 +230,10 @@ def save_trajectory_to_file(foldername, trajectory: Trajectory, manip: PlanarMan
                     "in_collision",
                     "qdotdot_exceeded",
                     "tau_exceeded",
-                    "adhesion_exceeded",
+                    "adhesion_failed",
+                    "adhesion_pull_off_margin_n",
+                    "adhesion_sliding_margin_n",
+                    "adhesion_tipping_margin_nm",
                 ]
         f.write(",".join(header) + "\n")
         
@@ -244,6 +247,7 @@ def save_trajectory_to_file(foldername, trajectory: Trajectory, manip: PlanarMan
             qdotdot_str = ",".join([str(trajectory.qdotdot[i, j]) for j in range(trajectory.qdotdot.shape[1])]) \
                         if i < trajectory.qdotdot.shape[0] else ",".join([""] * trajectory.qdotdot.shape[1])
 
+            margins = adhesion_margins(trajectory.base_wrench[i], manip.end_effector)
             line = (
                 f"{trajectory.time[i]}," +
                 ",".join([str(trajectory.q[i, j]) for j in range(trajectory.q.shape[1])]) + "," +
@@ -254,7 +258,8 @@ def save_trajectory_to_file(foldername, trajectory: Trajectory, manip: PlanarMan
                 str(trajectory.in_collision[i]) + "," +
                 str(trajectory.qdotdot_exceeded[i]) + "," +
                 str(trajectory.tau_exceeded[i]) + "," +
-                str(trajectory.adhesion_exceeded[i])
+                str(not trajectory.adhesion_exceeded[i]) + "," +
+                ",".join(str(margin) for margin in margins)
             )
             f.write(line + "\n")
            

@@ -77,11 +77,14 @@ class TestSaveTrajectory(unittest.TestCase):
             rows = list(csv.reader(file))
 
         self.assertEqual(
-            rows[0][-3:],
+            rows[0][-6:],
             [
                 "qdotdot_exceeded",
                 "tau_exceeded",
-                "adhesion_exceeded",
+                "adhesion_failed",
+                "adhesion_pull_off_margin_n",
+                "adhesion_sliding_margin_n",
+                "adhesion_tipping_margin_nm",
             ],
         )
         
@@ -93,10 +96,9 @@ class TestSaveTrajectory(unittest.TestCase):
             self.traj.tau_exceeded,
             self.traj.adhesion_exceeded,
         ):
-            self.assertEqual(row[-4], str(in_collision))
-            self.assertEqual(row[-3], str(qdotdot_exceeded))
-            self.assertEqual(row[-2], str(tau_exceeded))
-            self.assertEqual(row[-1], str(adhesion_exceeded))
+            self.assertEqual(
+                row[-7:-3], [str(in_collision), str(qdotdot_exceeded), str(tau_exceeded), str(not adhesion_exceeded)]
+            )
 
         with open(Path(filename) / "metadata.json", encoding="utf-8") as file:
             metadata = json.load(file)
@@ -145,5 +147,3 @@ class TestSaveTrajectory(unittest.TestCase):
         np.testing.assert_allclose(
             loaded.arm.link_lengths, self.manip.link_lengths
         )
-        
-        

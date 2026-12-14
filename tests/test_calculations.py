@@ -474,7 +474,16 @@ class TestTrajectoryEvaluation(unittest.TestCase):
             [[float(row[name]) for name in ("Fx", "Fy", "Mz")] for row in rows],
             self.traj.base_wrench,
         )
-        self.assertEqual([row["adhesion_exceeded"] for row in rows], ["True", "False", "True"])
+        self.assertEqual([row["adhesion_failed"] for row in rows], ["False", "True", "False"])
+        ee = self.manip.end_effector
+        for row, (fx, fy, mz) in zip(rows, self.traj.base_wrench):
+            pull_off = ee.adhesion - fy
+            np.testing.assert_allclose(
+                [float(row[f"adhesion_{column}"]) for column in (
+                    "pull_off_margin_n", "sliding_margin_n", "tipping_margin_nm",
+                )],
+                [pull_off, ee.friction * ee.adhesion - abs(fx), ee.width * ee.adhesion / 2 - abs(mz)],
+            )
 
     
 if __name__ == '__main__':

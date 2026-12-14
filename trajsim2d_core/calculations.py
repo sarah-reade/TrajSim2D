@@ -262,24 +262,18 @@ def calculate_robot_state(manip:PlanarManipulator,traj:Trajectory,index):
     tau = calculate_torque(manip,manip.base_tf,q)
     return q,qdot,tau
 
-def adhesion_exceeded(base_wrench,ee):
+def adhesion_margins(base_wrench, ee):
+    """Return independent pull-off, sliding, and tipping margins in N, N, and N·m."""
+    fx, fy, mz = base_wrench
+    pull_off = ee.adhesion - fy
+    sliding = ee.adhesion * ee.friction - abs(fx)
+    tipping = ee.adhesion * (ee.width / 2) - abs(mz)
+    return pull_off, sliding, tipping
+
+
+def adhesion_exceeded(base_wrench, ee):
     """Return True when the wrench is within the existing adhesion limits."""
-    # check normal force does not exceed adhesion
-    if base_wrench[1] > ee.adhesion:
-        return False
-    
-    # calculate the max adhesion wrench based on normal force 
-    normal_force = ee.adhesion - base_wrench[1]
-    
-    # check tangent and force does not exceed friction
-    if abs(base_wrench[0]) > normal_force*ee.friction:
-        return False
-    
-    # check that rotational force does not cause it to tip
-    if abs(base_wrench[2]) > normal_force*(ee.width/2):
-        return False
-    
-    return True
+    return not any(margin < 0 for margin in adhesion_margins(base_wrench, ee))
 
 def evaluate_trajectory_threaded(traj, arm, concave_objs):
     def worker():
