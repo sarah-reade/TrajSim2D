@@ -76,6 +76,7 @@ def _launch_jobs(context):
         raise RuntimeError("ros2 is required to start the benchmark jobs")
     results_folder = LaunchConfiguration("results_folder").perform(context)
     save_planner_diagnostics = LaunchConfiguration("save_planner_diagnostics").perform(context)
+    gene_bounds_file = LaunchConfiguration("mempbga_gene_bounds_file").perform(context)
     retime_apf = LaunchConfiguration("retime_validated_apf_path").perform(context)
     retiming_budget = LaunchConfiguration("apf_retiming_budget_s").perform(context)
     shared_args = [
@@ -87,6 +88,9 @@ def _launch_jobs(context):
     ]
     if results_folder:
         shared_args.append(f"results_folder:={results_folder}")
+    if gene_bounds_file and gene_bounds_file != "none":
+        gene_bounds_file = str(Path(gene_bounds_file).expanduser().absolute())
+    shared_args.append(f"mempbga_gene_bounds_file:={gene_bounds_file or 'none'}")
 
     remaining = len(jobs)
     failures = []
@@ -128,11 +132,17 @@ def _launch_jobs(context):
 
 
 def generate_launch_description():
+    package_dir = Path(__file__).resolve().parents[1]
+    genes_file = package_dir / "config" / "genes.yaml"
+    if not genes_file.is_file():
+        genes_file = package_dir.parent / "example_environments" / "genes.yaml"
+
     return LaunchDescription([
         DeclareLaunchArgument("config", description="YAML file containing benchmark jobs"),
         DeclareLaunchArgument("base_domain_id", default_value="1"),
         DeclareLaunchArgument("results_folder", default_value=""),
-        DeclareLaunchArgument("save_planner_diagnostics", default_value="false"),
+        DeclareLaunchArgument("save_planner_diagnostics", default_value="true"),
+        DeclareLaunchArgument("mempbga_gene_bounds_file", default_value=str(genes_file)),
         DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
         DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
         OpaqueFunction(function=_launch_jobs),

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
@@ -6,9 +8,16 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
+    package_dir = Path(__file__).resolve().parents[1]
+    genes_file = package_dir / "config" / "genes.yaml"
+    if not genes_file.is_file():
+        genes_file = package_dir.parent / "example_environments" / "genes.yaml"
+
     return LaunchDescription(
-        [DeclareLaunchArgument("save_planner_diagnostics", default_value="false",
+        [DeclareLaunchArgument("save_planner_diagnostics", default_value="true",
                                description="Save adhesion-safe planner diagnostics in each result folder"),
+         DeclareLaunchArgument("mempbga_gene_bounds_file", default_value=str(genes_file),
+                               description="YAML file mapping MemPBGA planner IDs to gene bounds, or none"),
          DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
          DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
          Node(package="trajsim2d_ros", executable="trajsim2d_moveit_node", output="screen",
@@ -16,6 +25,9 @@ def generate_launch_description():
                   "display_trajectory": True,
                   "save_planner_diagnostics": ParameterValue(
                       LaunchConfiguration("save_planner_diagnostics"), value_type=bool
+                  ),
+                  "mempbga_gene_bounds_file": ParameterValue(
+                      LaunchConfiguration("mempbga_gene_bounds_file"), value_type=str
                   ),
                   "retime_validated_apf_path": ParameterValue(
                       LaunchConfiguration("retime_validated_apf_path"), value_type=bool

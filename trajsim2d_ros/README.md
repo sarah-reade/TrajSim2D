@@ -83,9 +83,9 @@ budget defaults to 2.5 seconds and is capped by the planning request's remaining
 
 ### Adhesion-safe planner diagnostics
 
-Add `save_planner_diagnostics:=true` to the parallel benchmark, single
-benchmark, or interactive MoveIt launch command to save diagnostics. The
-default is `false`. Each adhesion-safe run that reaches the planner saves
+The parallel benchmark, single benchmark, and interactive MoveIt launches
+save diagnostics by default. Pass `save_planner_diagnostics:=false` to turn
+them off. Each adhesion-safe run that reaches the planner saves
 `planner_diagnostics/` beside `moveit_performance.yaml` in its timestamped
 result folder.
 
@@ -93,7 +93,8 @@ result folder.
   the MoveIt status, joint order, search outcomes, iteration counts, and
   which attempt supplied the returned trajectory. The elapsed time excludes
   writing the files. For MemPBGA, the attempt iteration count sums the
-  iterations of its evaluated candidates.
+  iterations of its evaluated candidates. The returned trajectory's winning
+  gene values are at `selected_attempt.mempbga_winner.parameters`.
 - `rrt_trees.csv` contains the start and goal trees for each standalone
   RRT-Connect search, including unsuccessful searches, or the selected
   RRT-Connect candidate for a MemPBGA trajectory. For plotting, group rows
@@ -110,6 +111,27 @@ result folder.
 
 Goal, attempt, generation, subpopulation, candidate, and node indices are
 zero-based.
+
+All three MoveIt launches load the bundled [genes.yaml](../example_environments/genes.yaml)
+by default. Set `mempbga_gene_bounds_file:=/absolute/path/to/genes.yaml` to
+use different bounds, or set `mempbga_gene_bounds_file:=none` to run only
+the step-size search. The file maps exact `_MEMPBGA` planner IDs to MoveIt gene bounds.
+
+```yaml
+AS_APF_MEMPBGA:
+  mempbga_n_min: 1.0
+  mempbga_n_max: 3.0
+  mempbga_k_att_min: 0.8
+  mempbga_k_att_max: 1.2
+
+AS_RRT_CONNECT_BESTP_MEMPBGA:
+  mempbga_n_closest_acceleration_min: 2
+  mempbga_n_closest_acceleration_max: 6
+  mempbga_n_closest_acceleration_bits: 3
+```
+
+The bounds activate each listed gene for that variant. Bit width defaults to
+8, and the existing step-size search runs with or without the file.
 
 ### One-shot direct trajectory test
 

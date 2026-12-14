@@ -43,6 +43,9 @@ install(PROGRAMS
 install(DIRECTORY launch
   DESTINATION share/${PROJECT_NAME}
 )
+install(FILES ../example_environments/genes.yaml
+  DESTINATION share/${PROJECT_NAME}/config
+)
 
 ament_export_dependencies(rosidl_default_runtime)
 ament_package()

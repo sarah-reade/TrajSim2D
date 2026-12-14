@@ -1,0 +1,110 @@
+# Starting search ranges for the TrajSim2D MoveIt defaults.
+# The MoveIt launches load this file by default. The existing step-size
+# settings also apply, and omitted bit widths default to 8.
+AS_APF_MEMPBGA:
+  mempbga_n_min: 1.5
+  mempbga_n_max: 2.5
+  mempbga_k_att_min: 0.8
+  mempbga_k_att_max: 1.2
+  mempbga_k_rep_min: 0.8
+  mempbga_k_rep_max: 1.2
+  mempbga_joint_field_of_influence_min: 0.24
+  mempbga_joint_field_of_influence_max: 0.36
+  mempbga_obstacle_field_of_influence_min: 0.08
+  mempbga_obstacle_field_of_influence_max: 0.12
+  mempbga_adhesion_field_of_influence_min: 4.0
+  mempbga_adhesion_field_of_influence_max: 6.0
+
+AS_RRT_CONNECT_MEMPBGA: &rrt
+  mempbga_starting_N_min: 8
+  mempbga_starting_N_max: 12
+
+AS_RRT_CONNECT_BESTP_MEMPBGA: &bestp
+  <<: *rrt
+  mempbga_n_closest_acceleration_min: 2
+  mempbga_n_closest_acceleration_max: 6
+  mempbga_n_closest_acceleration_bits: 3
+
+AS_RRT_CONNECT_TRAN_MEMPBGA: &tran
+  <<: *rrt
+  mempbga_transition_parameter_K_min: 0.8
+  mempbga_transition_parameter_K_max: 1.2
+  mempbga_transition_parameter_T_min: 0.08
+  mempbga_transition_parameter_T_max: 0.12
+  mempbga_transition_parameter_alpha_min: 1.6
+  mempbga_transition_parameter_alpha_max: 2.4
+  mempbga_transition_repulsion_limit_min: 8.0
+  mempbga_transition_repulsion_limit_max: 12.0
+  mempbga_n_min: 1.5
+  mempbga_n_max: 2.5
+  mempbga_k_rep_min: 0.8
+  mempbga_k_rep_max: 1.2
+  mempbga_joint_field_of_influence_min: 0.24
+  mempbga_joint_field_of_influence_max: 0.36
+  mempbga_obstacle_field_of_influence_min: 0.08
+  mempbga_obstacle_field_of_influence_max: 0.12
+  mempbga_adhesion_field_of_influence_min: 4.0
+  mempbga_adhesion_field_of_influence_max: 6.0
+
+AS_RRT_CONNECT_LUCK_MEMPBGA: &luck
+  <<: *rrt
+  mempbga_lucky_step_size_min: 0.8
+  mempbga_lucky_step_size_max: 1.2
+
+AS_RRT_CONNECT_GOLD_MEMPBGA: &gold
+  <<: *rrt
+  mempbga_max_golden_attempts_min: 1
+  mempbga_max_golden_attempts_max: 3
+  mempbga_max_golden_attempts_bits: 2
+
+AS_RRT_CONNECT_BESTP_TRAN_MEMPBGA: &bestp_tran
+  <<: [*bestp, *tran]
+AS_RRT_CONNECT_BESTP_LUCK_MEMPBGA: &bestp_luck
+  <<: [*bestp, *luck]
+AS_RRT_CONNECT_TRAN_LUCK_MEMPBGA:
+  <<: [*tran, *luck]
+AS_RRT_CONNECT_BESTP_TRAN_LUCK_MEMPBGA: &bestp_tran_luck
+  <<: [*bestp, *tran, *luck]
+AS_RRT_CONNECT_BESTP_GOLD_MEMPBGA: &bestp_gold
+  <<: [*bestp, *gold]
+AS_RRT_CONNECT_TRAN_GOLD_MEMPBGA:
+  <<: [*tran, *gold]
+AS_RRT_CONNECT_BESTP_TRAN_GOLD_MEMPBGA: &bestp_tran_gold
+  <<: [*bestp, *tran, *gold]
+AS_RRT_CONNECT_LUCK_GOLD_MEMPBGA:
+  <<: [*luck, *gold]
+AS_RRT_CONNECT_BESTP_LUCK_GOLD_MEMPBGA: &bestp_luck_gold
+  <<: [*bestp, *luck, *gold]
+AS_RRT_CONNECT_TRAN_LUCK_GOLD_MEMPBGA:
+  <<: [*tran, *luck, *gold]
+AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_MEMPBGA: &bestp_tran_luck_gold
+  <<: [*bestp, *tran, *luck, *gold]
+
+# LAZY variants without BESTP explore at 0.2 seconds per step, so a
+# one-second edge can fit at most five steps. BESTP extends on the fine grid.
+AS_RRT_CONNECT_LAZY_MEMPBGA: &lazy
+  mempbga_starting_N_min: 3
+  mempbga_starting_N_max: 5
+
+AS_RRT_CONNECT_BESTP_LAZY_MEMPBGA: *bestp
+AS_RRT_CONNECT_TRAN_LAZY_MEMPBGA:
+  <<: [*lazy, *tran]
+AS_RRT_CONNECT_BESTP_TRAN_LAZY_MEMPBGA: *bestp_tran
+AS_RRT_CONNECT_LUCK_LAZY_MEMPBGA:
+  <<: [*lazy, *luck]
+AS_RRT_CONNECT_BESTP_LUCK_LAZY_MEMPBGA: *bestp_luck
+AS_RRT_CONNECT_TRAN_LUCK_LAZY_MEMPBGA:
+  <<: [*lazy, *tran, *luck]
+AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY_MEMPBGA: *bestp_tran_luck
+AS_RRT_CONNECT_GOLD_LAZY_MEMPBGA:
+  <<: [*lazy, *gold]
+AS_RRT_CONNECT_BESTP_GOLD_LAZY_MEMPBGA: *bestp_gold
+AS_RRT_CONNECT_TRAN_GOLD_LAZY_MEMPBGA:
+  <<: [*lazy, *tran, *gold]
+AS_RRT_CONNECT_BESTP_TRAN_GOLD_LAZY_MEMPBGA: *bestp_tran_gold
+AS_RRT_CONNECT_LUCK_GOLD_LAZY_MEMPBGA:
+  <<: [*lazy, *luck, *gold]
+AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY_MEMPBGA: *bestp_luck_gold
+AS_RRT_CONNECT_TRAN_LUCK_GOLD_LAZY_MEMPBGA:
+  <<: [*lazy, *tran, *luck, *gold]
+AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_LAZY_MEMPBGA: *bestp_tran_luck_gold

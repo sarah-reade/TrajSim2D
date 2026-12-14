@@ -98,6 +98,29 @@ def _build_adhesion_safe_planner_configs():
 _ADHESION_SAFE_PLANNER_CONFIGS = _build_adhesion_safe_planner_configs()
 
 
+def _load_mempbga_gene_bounds(filename):
+    if not filename or filename == "none":
+        return {}
+    path = Path(filename).expanduser()
+    with path.open() as stream:
+        overrides = yaml.safe_load(stream)
+    if not isinstance(overrides, dict):
+        raise ValueError(f"{path}: expected a mapping from MemPBGA planner IDs to gene bounds")
+    for planner_id, settings in overrides.items():
+        if planner_id not in _ADHESION_SAFE_PLANNER_CONFIGS or not planner_id.endswith("_MEMPBGA"):
+            raise ValueError(f"{path}: unknown MemPBGA planner ID {planner_id!r}")
+        if not isinstance(settings, dict):
+            raise ValueError(f"{path}: expected a parameter mapping for {planner_id}")
+        for key, value in settings.items():
+            if not isinstance(key, str) or not re.fullmatch(
+                r"mempbga_(?!step_size_)[a-zA-Z][a-zA-Z0-9_]*_(?:min|max|bits)", key
+            ):
+                raise ValueError(f"{path}: invalid gene setting {key!r} for {planner_id}")
+            if type(value) not in (int, float):
+                raise ValueError(f"{path}: expected a numeric value for {planner_id}.{key}")
+    return overrides
+
+
 import rclpy
 from geometry_msgs.msg import Point, Pose, PoseStamped, TransformStamped
 from shape_msgs.msg import SolidPrimitive
@@ -337,6 +360,8 @@ class TrajSim2DNode(Node):
         self.declare_parameter("planning_scene_response_timeout", 10.0)
         self.declare_parameter("save_planner_diagnostics", False)
         self._save_planner_diagnostics = self.get_parameter("save_planner_diagnostics").value
+        self.declare_parameter("mempbga_gene_bounds_file", "")
+        self._mempbga_gene_bounds = _load_mempbga_gene_bounds(self.get_parameter("mempbga_gene_bounds_file").value)
         self.declare_parameter("retime_validated_apf_path", True)
         self.declare_parameter("apf_retiming_budget_s", 2.5)
 
@@ -809,6 +834,8 @@ class TrajSim2DNode(Node):
                 ),
             }
             if is_adhesion_safe:
+                for planner_id, bounds in self._mempbga_gene_bounds.items():
+                    planner_configs[planner_id].update(bounds)
                 planner_config["request_adapters"] = " ".join(
                     adapter
                     for adapter in planner_config["request_adapters"].split()
