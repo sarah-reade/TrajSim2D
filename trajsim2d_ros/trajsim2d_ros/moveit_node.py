@@ -334,6 +334,8 @@ class TrajSim2DNode(Node):
         self.declare_parameter("robot_description", "")
         self.declare_parameter("display_trajectory", False)
         self.declare_parameter("planning_scene_response_timeout", 10.0)
+        self.declare_parameter("save_planner_diagnostics", False)
+        self._save_planner_diagnostics = self.get_parameter("save_planner_diagnostics").value
 
         self.canvas = None
         self.frame_id = str(self.get_parameter("frame_id").value)
@@ -858,6 +860,7 @@ class TrajSim2DNode(Node):
                     if adapter != "default_planner_request_adapters/AddTimeOptimalParameterization"
                 )
                 planner_config.update(_ADHESION_SAFE_SHARED_CONFIG)
+                planner_config["save_planner_diagnostics"] = self._save_planner_diagnostics
                 planner_config["urdf_path"] = str(config_dir / "robot.urdf")
                 planner_config["planner_configs"] = planner_configs
                 planner_config["manipulator"] = {
@@ -1616,7 +1619,7 @@ class TrajSim2DNode(Node):
 
         try:
             self.save_location = request.foldername
-            results_dir = Path(self.save_location).absolute()
+            results_dir = Path(self.save_location).expanduser().absolute()
             results_dir.mkdir(parents=True, exist_ok=True)
             self.foldername = Path(tempfile.mkdtemp(
                 prefix=time.strftime("%d_%m_%y_%H_%M_%S_"),
@@ -1651,6 +1654,10 @@ class TrajSim2DNode(Node):
                 goal_tolerance = request.request.goal_constraints[0].joint_constraints[0].tolerance_above
                 
             motion_plan_request.goal_constraints = self._generate_goal_constraints(motion_plan_request.start_state.joint_state.name,goal_tolerance)
+            if self._save_planner_diagnostics and self.pipeline_id == "adhesion_safe":
+                motion_plan_request.goal_constraints[0].name = (
+                    f"trajsim2d:planner_diagnostics:{self.foldername}"
+                )
             motion_plan_request.group_name = "manipulator"
             
             motion_plan_goal.request = motion_plan_request

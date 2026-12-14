@@ -1,10 +1,21 @@
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
     return LaunchDescription(
-        [Node(package="trajsim2d_ros", executable="trajsim2d_moveit_node", output="screen",parameters=[{"display_trajectory": True}],respawn=True),
+        [DeclareLaunchArgument("save_planner_diagnostics", default_value="false",
+                               description="Save adhesion-safe planner diagnostics in each result folder"),
+         Node(package="trajsim2d_ros", executable="trajsim2d_moveit_node", output="screen",
+              parameters=[{
+                  "display_trajectory": True,
+                  "save_planner_diagnostics": ParameterValue(
+                      LaunchConfiguration("save_planner_diagnostics"), value_type=bool
+                  ),
+              }], respawn=True),
          Node(package="trajsim2d_ros", executable="moveit_launch_node", output="screen"),
          
          Node(package="tf2_ros",executable="static_transform_publisher",

@@ -75,7 +75,12 @@ def _launch_jobs(context):
     if ros2 is None:
         raise RuntimeError("ros2 is required to start the benchmark jobs")
     results_folder = LaunchConfiguration("results_folder").perform(context)
-    shared_args = [f"planning_time:={planning_time}", f"repeats:={repeats}"]
+    save_planner_diagnostics = LaunchConfiguration("save_planner_diagnostics").perform(context)
+    shared_args = [
+        f"planning_time:={planning_time}",
+        f"repeats:={repeats}",
+        f"save_planner_diagnostics:={save_planner_diagnostics}",
+    ]
     if results_folder:
         shared_args.append(f"results_folder:={results_folder}")
 
@@ -123,5 +128,6 @@ def generate_launch_description():
         DeclareLaunchArgument("config", description="YAML file containing benchmark jobs"),
         DeclareLaunchArgument("base_domain_id", default_value="1"),
         DeclareLaunchArgument("results_folder", default_value=""),
+        DeclareLaunchArgument("save_planner_diagnostics", default_value="false"),
         OpaqueFunction(function=_launch_jobs),
     ])

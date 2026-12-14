@@ -75,6 +75,36 @@ file's directory. Each environment and planner pair gets three requests,
 each with a 30-second planning time limit. Each attempt has its own directory
 under the existing environment and planner results folders.
 
+### Adhesion-safe planner diagnostics
+
+Add `save_planner_diagnostics:=true` to the parallel benchmark, single
+benchmark, or interactive MoveIt launch command to save diagnostics. The
+default is `false`. Each adhesion-safe run that reaches the planner saves
+`planner_diagnostics/` beside `moveit_performance.yaml` in its timestamped
+result folder.
+
+- `summary.yaml` records the plugin's elapsed planning time in seconds,
+  the MoveIt status, joint order, search outcomes, iteration counts, and
+  which attempt supplied the returned trajectory. The elapsed time excludes
+  writing the files. For MemPBGA, the attempt iteration count sums the
+  iterations of its evaluated candidates.
+- `rrt_trees.csv` contains the start and goal trees for each standalone
+  RRT-Connect search, including unsuccessful searches, or the selected
+  RRT-Connect candidate for a MemPBGA trajectory. For plotting, group rows
+  by goal index, attempt index, and tree, and join each node to its parent
+  within that group. The numbered joint columns follow `joint_names` in
+  the summary.
+- `mempbga_evolution.csv` records evaluated candidates by generation and
+  subpopulation. It includes each candidate's step size, iterations, elapsed
+  time, success, mechanical-effort cost, and goal distance. Blank scores
+  indicate unavailable values. APF goal distance uses joint position, and
+  RRT-Connect uses a weighted position, velocity, and acceleration distance.
+  A separate column gives the closest start-tree distance for an RRT
+  candidate that produced no path.
+
+Goal, attempt, generation, subpopulation, candidate, and node indices are
+zero-based.
+
 ### One-shot direct trajectory test
 
 Start the simulator first so that `/robot_state` and `/goal_pose` are
