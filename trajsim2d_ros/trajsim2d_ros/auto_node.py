@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 
-import sys
+import json
 from pathlib import Path
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.task import Future
 from rclpy.action import ActionClient
@@ -27,16 +28,28 @@ class MoveitClient(Node):
         self.declare_parameter("results_folder", "/home/ewalker/Downloads/moveit/results/")
         self.declare_parameter("num_planning_attempts", 1)
         self.declare_parameter("planning_time", 1200.0)
+        self.declare_parameter("repeats", 10)
+        self.declare_parameter("benchmark_job", "")
         self.declare_parameter("goal_tolerance", 0.01)
         self.declare_parameter("group_name", "manipulator")
         
-        self.repeats = 10
+        job = self.get_parameter("benchmark_job").value
+        if job:
+            job = json.loads(job)
+            self.environments = job["environments"]
+            self.planners = job["planners"]
+        else:
+            self.environments = self.ENVIRONMENTS
+            self.planners = self.PLANNERS
+
+        self.repeats = self.get_parameter("repeats").value
 
         self.results_folder = self.get_parameter("results_folder").value
         self.num_planning_attempts = self.get_parameter("num_planning_attempts").value
         self.planning_time = self.get_parameter("planning_time").value
         self.goal_tolerance = self.get_parameter("goal_tolerance").value
         self.group_name = self.get_parameter("group_name").value
+        self.sim_node_state = None
 
         self._moveit_action_client = ActionClient(
             self,
@@ -118,7 +131,7 @@ class MoveitClient(Node):
         self.get_logger().info(f"Action Feedback (Node State): {feedback_msg.feedback.node_state}")
         self.sim_node_state = feedback_msg.feedback.node_state
     
-    def wait_for_goal_complete(self,send_future:Future) -> bool:
+    def wait_for_goal_complete(self, send_future: Future):
         
         rclpy.spin_until_future_complete(self, send_future)
         
@@ -144,8 +157,10 @@ class MoveitClient(Node):
         
         return result
     
-    def get_sim_node_state(self) -> str:
-        self.send_simulation_goal(Simulation.Goal.GET_CURRENT_STATE)
+    def get_sim_node_state(self):
+        result = self.send_simulation_goal(Simulation.Goal.GET_CURRENT_STATE)
+        if result is None or not result.result:
+            raise RuntimeError("Could not read the simulation state")
         return self.sim_node_state
                         
     def build_motion_plan_request(self,pipeline:str,planner:str) -> MotionPlanRequest:
@@ -167,46 +182,33 @@ class MoveitClient(Node):
             results_path / environment_name / planner_id
         )
     
-    def main(self):
-        # start simulation
-        for env in self.ENVIRONMENTS:
-            skip = False
-            
-            if self.send_simulation_goal(Simulation.Goal.LOAD_ENVIRONMENT_FROM_FILE,env):
-                for pipeline, planners in self.PLANNERS.items():
-                    if skip: 
-                        break
-                    
-                    for planner in planners:
-                        if skip: 
-                            break
-                        
-                        for i in range(self.repeats):
-                            try:
-                                if self.get_sim_node_state() == "VACANT":
-                                    self.get_logger().error(f"Simulation Vacant After Loading: {env}")
-                                    skip = True
-                                    continue
-                                    
-                                while self.get_sim_node_state() != "IDLE":
-                                    self.get_logger().info(f"Waiting for simulation to become idle. Simulation node state: {self.sim_node_state}")
-                                
-                                request = self.build_motion_plan_request(pipeline,planner)
-                                foldername = self.generate_folder(env,planner)
-                                self.send_moveit_goal(request,foldername)
-                            except Exception as ex:
-                                self.get_logger().error(
-                                    f"Failed to process environment '{env}' "
-                                    f"with pipeline '{pipeline}' and planner '{planner}': {ex}"
-                                )
-                        
-        
-        while self.get_sim_node_state() != "IDLE":
-            self.get_logger().info(f"Waiting for simulation to become idle. Simulation node state: {self.sim_node_state}")
-                        
+    def _wait_until_idle(self):
+        while (state := self.get_sim_node_state()) != "IDLE":
+            if state == "VACANT":
+                raise RuntimeError("Simulation became vacant during the benchmark")
 
-            
-            
+    def main(self):
+        for environment in self.environments:
+            self.sim_node_state = None
+            result = self.send_simulation_goal(
+                Simulation.Goal.LOAD_ENVIRONMENT_FROM_FILE, environment
+            )
+            if result is None or not result.result:
+                raise RuntimeError(f"Could not load benchmark environment {environment}")
+
+            for pipeline, planners in self.planners.items():
+                for planner in planners:
+                    folder = self.generate_folder(environment, planner)
+                    for _ in range(self.repeats):
+                        self._wait_until_idle()
+                        request = self.build_motion_plan_request(pipeline, planner)
+                        result = self.send_moveit_goal(request, folder)
+                        if result is None:
+                            raise RuntimeError(
+                                f"No response for {pipeline}/{planner} in {environment}"
+                            )
+
+            self._wait_until_idle()
 
 
 def main(args=None):
@@ -216,7 +218,7 @@ def main(args=None):
 
     try:
         client.main()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         client.destroy_node()

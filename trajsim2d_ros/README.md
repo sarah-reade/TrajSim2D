@@ -39,6 +39,36 @@ colcon build --packages-select trajsim2d_ros --symlink-install
 ros2 run trajsim2d_ros trajsim2d_node
 ```
 
+### Parallel MoveIt benchmark
+
+Save a config such as `benchmarks.yaml` alongside the numbered environment
+directories in `example_environments`, or use absolute paths to the canvases.
+
+```yaml
+planning_time: 30.0
+repeats: 3
+jobs:
+  - environments: [1/world.canvas, 2/world.canvas]
+    planners:
+      ompl: [RRTConnectkConfigDefault]
+  - environments: [1/world.canvas, 2/world.canvas, 3/world.canvas, 4/world.canvas]
+    planners:
+      adhesion_safe: [AS_APF]
+```
+
+```bash
+ros2 launch trajsim2d_ros trajsim2d_moveit_benchmark_parallel.launch.py \
+  config:=/path/to/example_environments/benchmarks.yaml \
+  base_domain_id:=20 results_folder:=/path/to/results
+```
+
+All jobs start together. In this example they use ROS domains 20 and 21.
+Choose a consecutive range of unused domains within 0–101. The default
+starting domain is 1. Relative environment paths are resolved from the config
+file's directory. Each environment and planner pair gets three requests,
+each with a 30-second planning time limit. Each attempt has its own directory
+under the existing environment and planner results folders.
+
 ### One-shot direct trajectory test
 
 Start the simulator first so that `/robot_state` and `/goal_pose` are

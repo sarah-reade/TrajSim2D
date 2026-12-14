@@ -4,6 +4,7 @@ from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
 from launch.actions import (
+    DeclareLaunchArgument,
     IncludeLaunchDescription,
     RegisterEventHandler,
     EmitEvent
@@ -11,9 +12,17 @@ from launch.actions import (
 from launch.events import Shutdown
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
+def _on_auto_exit(event, context):
+    if context.is_shutdown:
+        return []
+    if event.returncode != 0:
+        raise RuntimeError(f"auto_node exited with code {event.returncode}")
+    return [EmitEvent(event=Shutdown(reason="auto_node finished"))]
 
 def generate_launch_description():
     package_dir = Path(get_package_share_directory("trajsim2d_ros"))
@@ -28,18 +37,26 @@ def generate_launch_description():
         package="trajsim2d_ros",
         executable="auto_node",
         output="screen",
+        parameters=[{
+            "benchmark_job": ParameterValue(LaunchConfiguration("benchmark_job"), value_type=str),
+            "planning_time": ParameterValue(LaunchConfiguration("planning_time"), value_type=float),
+            "repeats": ParameterValue(LaunchConfiguration("repeats"), value_type=int),
+            "results_folder": ParameterValue(LaunchConfiguration("results_folder"), value_type=str),
+        }],
     )
 
     shutdown_on_auto_exit = RegisterEventHandler(
         OnProcessExit(
             target_action=auto_node,
-            on_exit=[
-                EmitEvent(event=Shutdown(reason="auto_node exited"))
-            ],
+            on_exit=_on_auto_exit,
         )
     )
 
     return LaunchDescription([
+        DeclareLaunchArgument("benchmark_job", default_value="", description="Benchmark job as JSON"),
+        DeclareLaunchArgument("planning_time", default_value="1200.0"),
+        DeclareLaunchArgument("repeats", default_value="10"),
+        DeclareLaunchArgument("results_folder", default_value="/home/ewalker/Downloads/moveit/results/"),
         shutdown_on_auto_exit,
         moveit_launch,
         auto_node,

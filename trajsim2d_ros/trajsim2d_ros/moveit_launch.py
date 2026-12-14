@@ -8,6 +8,9 @@ from typing import Optional
 import rclpy
 import yaml
 from launch import LaunchDescription, LaunchService
+from launch.actions import EmitEvent, OpaqueFunction, RegisterEventHandler, TimerAction
+from launch.event_handlers import OnExecutionComplete
+from launch.events import Shutdown
 from launch_ros.actions import Node as LaunchNode
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
@@ -28,7 +31,6 @@ class MoveitLaunchServer(Node):
 
     def __init__(self) -> None:
         super().__init__("moveit_launch_server")
-        self._moveit_launch_service: Optional[LaunchService] = None
         self._pending_restart: Optional[RestartRequest] = None
         self._restart_event = threading.Event()
         self._lock = threading.Lock()
@@ -64,13 +66,7 @@ class MoveitLaunchServer(Node):
                 return response
 
             self._pending_restart = restart
-            active_launch = self._moveit_launch_service
             self._restart_event.set()
-
-        # On subsequent calls, interrupt the currently running LaunchService.
-        # On the first call active_launch is None, so the main loop wakes and starts it.
-        if active_launch is not None:
-            active_launch.shutdown()
 
         # The response reports whether the replacement launch was constructed,
         # not whether move_group has finished initializing.
@@ -125,8 +121,30 @@ class MoveitLaunchServer(Node):
             output="screen",
             parameters=[parameters],
         )
-        launch_service = LaunchService()
-        launch_service.include_launch_description(LaunchDescription([move_group]))
+        launch_service = LaunchService(noninteractive=True)
+
+        def check_for_restart(context):
+            if context.is_shutdown:
+                return []
+            with self._lock:
+                pending = self._pending_restart is not None
+            if pending:
+                return [EmitEvent(event=Shutdown(reason="Replacing MoveIt launch"))]
+            # Keep restart handling on the launch thread, including when MoveIt is idle.
+            return [TimerAction(
+                period=0.1,
+                actions=[OpaqueFunction(function=check_for_restart)],
+                cancel_on_shutdown=False,
+            )]
+
+        launch_service.include_launch_description(LaunchDescription([
+            RegisterEventHandler(OnExecutionComplete(
+                target_action=move_group,
+                on_completion=[EmitEvent(event=Shutdown(reason="move_group exited"))],
+            )),
+            move_group,
+            OpaqueFunction(function=check_for_restart),
+        ]))
         return launch_service
 
     def run_moveit(self) -> None:
@@ -144,29 +162,18 @@ class MoveitLaunchServer(Node):
                 self._pending_restart = None
                 self._restart_event.clear()
 
-            launch_service = None
             try:
                 self.get_logger().info(f"Launching MoveIt using: {restart.folder},{restart.pipeline}")
                 launch_service = self._create_moveit_launch(restart.folder,restart.pipeline)
-                with self._lock:
-                    self._moveit_launch_service = launch_service
-                    # A newer request may have arrived while the launch was built.
-                    pending_arrived = self._pending_restart is not None
                 restart.result = True
                 restart.completed.set()
 
-                if pending_arrived:
-                    launch_service.shutdown()
                 return_code = launch_service.run()
                 self.get_logger().info(f"MoveIt launch exited with code {return_code}")
             except Exception as ex:
                 self.get_logger().error(f"Failed to configure or run MoveIt launch: {ex}")
                 restart.result = False
                 restart.completed.set()
-            finally:
-                with self._lock:
-                    if self._moveit_launch_service is launch_service:
-                        self._moveit_launch_service = None
 
             # If a service request caused the launch to stop, the next iteration
             # consumes that queued request and starts the replacement.
@@ -181,13 +188,10 @@ class MoveitLaunchServer(Node):
 
     def shutdown_moveit(self) -> None:
         with self._lock:
-            launch_service = self._moveit_launch_service
             pending = self._pending_restart
             self._pending_restart = None
             self._restart_event.set()
 
-        if launch_service is not None:
-            launch_service.shutdown()
         if pending is not None:
             pending.result = False
             pending.completed.set()

@@ -368,7 +368,6 @@ class TrajSim2DNode(Node):
         self.visualisation_arm_ids: List[str] = []
         self._cost_map_cache: Optional[OccupancyGrid] = None
         
-        self._moveit_config_dir = Path("/tmp/moveit_config")
         self._moveit_thread: Optional[threading.Thread] = None
         self._moveit_launch_service = None
         self._moveit_stop_timeout = 10.0
@@ -455,6 +454,13 @@ class TrajSim2DNode(Node):
         self.interrupt_timer_sim = self.create_timer(
             1.0 / rate, self._interrupt_loop_sim, callback_group=self._callback_group_sim
         )
+        self._moveit_config_dir = tempfile.TemporaryDirectory(prefix="trajsim2d_moveit_config_")
+
+    def destroy_node(self):
+        try:
+            return super().destroy_node()
+        finally:
+            self._moveit_config_dir.cleanup()
 
     def _goal_callback_sim(self, _goal_request: Simulation.Goal) -> GoalResponse:
         if _goal_request.goal == Simulation.Goal.GET_CURRENT_STATE:
@@ -748,7 +754,7 @@ class TrajSim2DNode(Node):
             )
         
     def _generate_moveit_config(self) -> Path:
-        config_dir = Path("/tmp/moveit_config")
+        config_dir = Path(self._moveit_config_dir.name)
 
         # Validate the robot description.
         if not self.description:
@@ -1506,12 +1512,9 @@ class TrajSim2DNode(Node):
         if self._planning_scene_request_pending:
             return
 
-        if not self._planning_scene_client.service_is_ready():
-            if not self._planning_scene_client.wait_for_service(
-                timeout_sec=1.0
-            ):
-                self._moveit_error = "Planning_Scene_Server_Not_Available"
-                return
+        if not self._planning_scene_client.wait_for_service(timeout_sec=10.0):
+            self._moveit_error = "Planning_Scene_Server_Not_Available"
+            return
 
         service_request = ApplyPlanningScene.Request()
         service_request.scene = planning_scene
@@ -1584,17 +1587,21 @@ class TrajSim2DNode(Node):
             self._moveit_error = "PLANNING SCENE NOT SET"
             return
 
-        if not self._moveit_action_client.server_is_ready():
+        if not self._moveit_action_client.wait_for_server(timeout_sec=10.0):
             self.get_logger().warn(f"MOVEIT ACTION SERVER UNAVAILABLE")
             self._moveit_goal_started = False
             self._moveit_goal_complete = True
             self._moveit_error = "ACTION_SERVER_UNAVAILABLE"
             return
 
-        self.save_location = request.foldername
-        self.foldername = Path(self.save_location) / Path(time.strftime("%d_%m_%y_%H_%M_%S"))
-
         try:
+            self.save_location = request.foldername
+            results_dir = Path(self.save_location).absolute()
+            results_dir.mkdir(parents=True, exist_ok=True)
+            self.foldername = Path(tempfile.mkdtemp(
+                prefix=time.strftime("%d_%m_%y_%H_%M_%S_"),
+                dir=results_dir,
+            ))
             motion_plan_goal = MoveGroup.Goal()
             
             motion_plan_request = MotionPlanRequest()
@@ -2298,4 +2305,4 @@ def main(args=None) -> None:
         executor.shutdown()
         spin_thread.join()
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
