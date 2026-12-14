@@ -81,7 +81,7 @@ def _build_adhesion_safe_planner_configs():
         })
     baselines = {
         "AS_APF": {
-            "max_iterations": 1000,
+            "max_iterations": 100000,
             "step_size": 0.01,
             "attractive_gain": 1.0,
         },
