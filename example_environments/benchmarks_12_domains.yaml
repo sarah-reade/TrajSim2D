@@ -1,6 +1,6 @@
 # Job order maps to ROS domains 1–12 with the default base_domain_id.
 planning_time: 1200.0
-repeats: 10
+repeats: 1
 
 jobs:
   # Domain 1: OMPL and APF baselines.
@@ -24,117 +24,117 @@ jobs:
       adhesion_safe:
         - AS_APF
         - AS_RRT_CONNECT
-  #       - AS_RRT_CONNECT_BESTP
-  #       - AS_APF_MEMPBGA
-  #       - AS_RRT_CONNECT_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_MEMPBGA
+        - AS_RRT_CONNECT_BESTP
+        - AS_APF_MEMPBGA
+        - AS_RRT_CONNECT_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_MEMPBGA
 
   # # Domain 3
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_TRAN
-  #       - AS_RRT_CONNECT_BESTP_TRAN
-  #       - AS_RRT_CONNECT_LUCK
-  #       - AS_RRT_CONNECT_TRAN_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_TRAN_MEMPBGA
-  #       - AS_RRT_CONNECT_LUCK_MEMPBGA
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_TRAN
+        - AS_RRT_CONNECT_BESTP_TRAN
+        - AS_RRT_CONNECT_LUCK
+        - AS_RRT_CONNECT_TRAN_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_TRAN_MEMPBGA
+        - AS_RRT_CONNECT_LUCK_MEMPBGA
 
-  # # Domain 4
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_BESTP_LUCK
-  #       - AS_RRT_CONNECT_TRAN_LUCK
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LUCK
-  #       - AS_RRT_CONNECT_BESTP_LUCK_MEMPBGA
-  #       - AS_RRT_CONNECT_TRAN_LUCK_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LUCK_MEMPBGA
+  # Domain 4
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_BESTP_LUCK
+        - AS_RRT_CONNECT_TRAN_LUCK
+        - AS_RRT_CONNECT_BESTP_TRAN_LUCK
+        - AS_RRT_CONNECT_BESTP_LUCK_MEMPBGA
+        - AS_RRT_CONNECT_TRAN_LUCK_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_TRAN_LUCK_MEMPBGA
 
-  # # Domain 5
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_GOLD
-  #       - AS_RRT_CONNECT_BESTP_GOLD
-  #       - AS_RRT_CONNECT_TRAN_GOLD
-  #       - AS_RRT_CONNECT_GOLD_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_GOLD_MEMPBGA
-  #       - AS_RRT_CONNECT_TRAN_GOLD_MEMPBGA
+  # Domain 5
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_GOLD
+        - AS_RRT_CONNECT_BESTP_GOLD
+        - AS_RRT_CONNECT_TRAN_GOLD
+        - AS_RRT_CONNECT_GOLD_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_GOLD_MEMPBGA
+        - AS_RRT_CONNECT_TRAN_GOLD_MEMPBGA
 
-  # # Domain 6
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_BESTP_TRAN_GOLD
-  #       - AS_RRT_CONNECT_LUCK_GOLD
-  #       - AS_RRT_CONNECT_BESTP_LUCK_GOLD
-  #       - AS_RRT_CONNECT_BESTP_TRAN_GOLD_MEMPBGA
-  #       - AS_RRT_CONNECT_LUCK_GOLD_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_LUCK_GOLD_MEMPBGA
+  # Domain 6
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_BESTP_TRAN_GOLD
+        - AS_RRT_CONNECT_LUCK_GOLD
+        - AS_RRT_CONNECT_BESTP_LUCK_GOLD
+        - AS_RRT_CONNECT_BESTP_TRAN_GOLD_MEMPBGA
+        - AS_RRT_CONNECT_LUCK_GOLD_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_LUCK_GOLD_MEMPBGA
 
-  # # Domain 7
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_TRAN_LUCK_GOLD
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD
-  #       - AS_RRT_CONNECT_LAZY
-  #       - AS_RRT_CONNECT_TRAN_LUCK_GOLD_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_MEMPBGA
-  #       - AS_RRT_CONNECT_LAZY_MEMPBGA
+  # Domain 7
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_TRAN_LUCK_GOLD
+        - AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD
+        - AS_RRT_CONNECT_LAZY
+        - AS_RRT_CONNECT_TRAN_LUCK_GOLD_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_MEMPBGA
+        - AS_RRT_CONNECT_LAZY_MEMPBGA
 
-  # # Domain 8
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_BESTP_LAZY
-  #       - AS_RRT_CONNECT_TRAN_LAZY
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LAZY
-  #       - AS_RRT_CONNECT_BESTP_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_TRAN_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LAZY_MEMPBGA
+  # Domain 8
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_BESTP_LAZY
+        - AS_RRT_CONNECT_TRAN_LAZY
+        - AS_RRT_CONNECT_BESTP_TRAN_LAZY
+        - AS_RRT_CONNECT_BESTP_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_TRAN_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_TRAN_LAZY_MEMPBGA
 
-  # # Domain 9
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_LUCK_LAZY
-  #       - AS_RRT_CONNECT_BESTP_LUCK_LAZY
-  #       - AS_RRT_CONNECT_TRAN_LUCK_LAZY
-  #       - AS_RRT_CONNECT_LUCK_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_LUCK_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_TRAN_LUCK_LAZY_MEMPBGA
+  # Domain 9
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_LUCK_LAZY
+        - AS_RRT_CONNECT_BESTP_LUCK_LAZY
+        - AS_RRT_CONNECT_TRAN_LUCK_LAZY
+        - AS_RRT_CONNECT_LUCK_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_LUCK_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_TRAN_LUCK_LAZY_MEMPBGA
 
-  # # Domain 10
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY
-  #       - AS_RRT_CONNECT_GOLD_LAZY
-  #       - AS_RRT_CONNECT_BESTP_GOLD_LAZY
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_GOLD_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_GOLD_LAZY_MEMPBGA
+  # Domain 10
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY
+        - AS_RRT_CONNECT_GOLD_LAZY
+        - AS_RRT_CONNECT_BESTP_GOLD_LAZY
+        - AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_GOLD_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_GOLD_LAZY_MEMPBGA
 
-  # # Domain 11
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_TRAN_GOLD_LAZY
-  #       - AS_RRT_CONNECT_BESTP_TRAN_GOLD_LAZY
-  #       - AS_RRT_CONNECT_LUCK_GOLD_LAZY
-  #       - AS_RRT_CONNECT_TRAN_GOLD_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_TRAN_GOLD_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_LUCK_GOLD_LAZY_MEMPBGA
+  # Domain 11
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_TRAN_GOLD_LAZY
+        - AS_RRT_CONNECT_BESTP_TRAN_GOLD_LAZY
+        - AS_RRT_CONNECT_LUCK_GOLD_LAZY
+        - AS_RRT_CONNECT_TRAN_GOLD_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_TRAN_GOLD_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_LUCK_GOLD_LAZY_MEMPBGA
 
-  # # Domain 12
-  # - environments: *all_environments
-  #   planners:
-  #     adhesion_safe:
-  #       - AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY
-  #       - AS_RRT_CONNECT_TRAN_LUCK_GOLD_LAZY
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_LAZY
-  #       - AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_TRAN_LUCK_GOLD_LAZY_MEMPBGA
-  #       - AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_LAZY_MEMPBGA
+  # Domain 12
+  - environments: *all_environments
+    planners:
+      adhesion_safe:
+        - AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY
+        - AS_RRT_CONNECT_TRAN_LUCK_GOLD_LAZY
+        - AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_LAZY
+        - AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_TRAN_LUCK_GOLD_LAZY_MEMPBGA
+        - AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_LAZY_MEMPBGA
