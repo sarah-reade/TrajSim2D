@@ -36,6 +36,7 @@ def generate_launch_description():
             str(package_dir / "launch" / "trajsim2d_moveit.launch.py")
         ),
         launch_arguments={
+            "rrt_seed": LaunchConfiguration("rrt_seed"),
             "save_planner_diagnostics": LaunchConfiguration("save_planner_diagnostics"),
             "mempbga_gene_bounds_file": LaunchConfiguration("mempbga_gene_bounds_file"),
             "retime_validated_apf_path": LaunchConfiguration("retime_validated_apf_path"),
@@ -69,6 +70,7 @@ def generate_launch_description():
         DeclareLaunchArgument("results_folder", default_value="/home/ewalker/Downloads/moveit/results/"),
         DeclareLaunchArgument("save_planner_diagnostics", default_value="true"),
         DeclareLaunchArgument("mempbga_gene_bounds_file", default_value=str(genes_file)),
+        DeclareLaunchArgument("rrt_seed", default_value="-1", description="RRT seed, or -1 for wall-clock seeding"),
         DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
         DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
         shutdown_on_auto_exit,

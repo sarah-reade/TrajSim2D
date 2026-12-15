@@ -19,8 +19,8 @@ import yaml
 from collections.abc import Mapping
 
 _ADHESION_SAFE_SHARED_CONFIG = {
-    "dynamic_step_size": 0.05,
-    "maximum_edge_duration": 1.0,
+    "dynamic_step_size": 0.1,
+    "maximum_edge_duration": 100.0,
     "initial_horizon": 10,
     "position_tolerance": 0.0001,
     "minimum_clearance": 0.0,
@@ -36,11 +36,10 @@ _ADHESION_SAFE_SHARED_CONFIG = {
 }
 
 _ADHESION_SAFE_RRT_CONNECT = {
-    "max_iterations": 10000,
+    "max_iterations": 100000,
     "step_size": 0.05,
     "position_neighbours": 12,
     "velocity_neighbours": 6,
-    "seed": 0,
 }
 # Use the same suffix order as the adhesion-safe MoveIt planner manager.
 _ADHESION_SAFE_RRT_VARIANTS = (
@@ -357,6 +356,7 @@ class TrajSim2DNode(Node):
         self.declare_parameter("robot_description", "")
         self.declare_parameter("display_trajectory", False)
         self.declare_parameter("planning_scene_response_timeout", 10.0)
+        self.declare_parameter("rrt_seed", -1)
         self.declare_parameter("save_planner_diagnostics", False)
         self._save_planner_diagnostics = self.get_parameter("save_planner_diagnostics").value
         self.declare_parameter("mempbga_gene_bounds_file", "")
@@ -833,6 +833,15 @@ class TrajSim2DNode(Node):
                 ),
             }
             if is_adhesion_safe:
+                rrt_seed = self.get_parameter("rrt_seed").value
+                if not -1 <= rrt_seed <= 0xFFFFFFFF:
+                    raise ValueError("rrt_seed must be -1 or an unsigned 32-bit integer")
+                if rrt_seed == -1:
+                    rrt_seed = time.time_ns() & 0xFFFFFFFF
+                self.get_logger().info(f"MoveIt RRT seed: {rrt_seed}")
+                for planner_id, settings in planner_configs.items():
+                    if planner_id.startswith("AS_RRT_CONNECT") and not planner_id.endswith("_MEMPBGA"):
+                        settings["seed"] = rrt_seed
                 for planner_id, bounds in self._mempbga_gene_bounds.items():
                     planner_configs[planner_id].update(bounds)
                 planner_config["request_adapters"] = " ".join(

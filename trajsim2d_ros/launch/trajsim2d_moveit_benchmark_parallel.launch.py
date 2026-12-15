@@ -79,7 +79,9 @@ def _launch_jobs(context):
     gene_bounds_file = LaunchConfiguration("mempbga_gene_bounds_file").perform(context)
     retime_apf = LaunchConfiguration("retime_validated_apf_path").perform(context)
     retiming_budget = LaunchConfiguration("apf_retiming_budget_s").perform(context)
+    rrt_seed = LaunchConfiguration("rrt_seed").perform(context)
     shared_args = [
+        f"rrt_seed:={rrt_seed}",
         f"planning_time:={planning_time}",
         f"repeats:={repeats}",
         f"save_planner_diagnostics:={save_planner_diagnostics}",
@@ -143,6 +145,7 @@ def generate_launch_description():
         DeclareLaunchArgument("results_folder", default_value=""),
         DeclareLaunchArgument("save_planner_diagnostics", default_value="true"),
         DeclareLaunchArgument("mempbga_gene_bounds_file", default_value=str(genes_file)),
+        DeclareLaunchArgument("rrt_seed", default_value="-1", description="RRT seed, or -1 for wall-clock seeding"),
         DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
         DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
         OpaqueFunction(function=_launch_jobs),

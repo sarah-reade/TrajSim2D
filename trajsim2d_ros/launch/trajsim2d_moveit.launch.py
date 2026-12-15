@@ -18,11 +18,13 @@ def generate_launch_description():
                                description="Save adhesion-safe planner diagnostics in each result folder"),
          DeclareLaunchArgument("mempbga_gene_bounds_file", default_value=str(genes_file),
                                description="YAML file mapping MemPBGA planner IDs to gene bounds, or none"),
+         DeclareLaunchArgument("rrt_seed", default_value="-1", description="RRT seed, or -1 for wall-clock seeding"),
          DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
          DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
          Node(package="trajsim2d_ros", executable="trajsim2d_moveit_node", output="screen",
               parameters=[{
                   "display_trajectory": True,
+                  "rrt_seed": ParameterValue(LaunchConfiguration("rrt_seed"), value_type=int),
                   "save_planner_diagnostics": ParameterValue(
                       LaunchConfiguration("save_planner_diagnostics"), value_type=bool
                   ),
