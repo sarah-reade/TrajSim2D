@@ -19,9 +19,9 @@ import yaml
 from collections.abc import Mapping
 
 _ADHESION_SAFE_SHARED_CONFIG = {
-    "dynamic_step_size": 0.1,
-    "maximum_edge_duration": 100.0,
-    "initial_horizon": 10,
+    "dynamic_step_size": 0.05,
+    "maximum_edge_duration": 5.0,
+    "initial_horizon": 3,
     "position_tolerance": 0.0001,
     "minimum_clearance": 0.0,
     "minimum_adhesion": 0.1,
@@ -33,11 +33,12 @@ _ADHESION_SAFE_SHARED_CONFIG = {
     "potential_cap": 10.0,
     "default_acceleration": 1.0,
     "jerk_limit": 8.0,
+    "use_mpc_steering": True
 }
 
 _ADHESION_SAFE_RRT_CONNECT = {
-    "max_iterations": 100000,
-    "step_size": 0.05,
+    "max_iterations": 1000000,
+    "step_size": 0.2,
     "position_neighbours": 12,
     "velocity_neighbours": 6,
 }

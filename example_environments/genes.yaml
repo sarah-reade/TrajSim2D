@@ -15,9 +15,10 @@ AS_APF_MEMPBGA:
   mempbga_adhesion_field_of_influence_min: 4.0
   mempbga_adhesion_field_of_influence_max: 6.0
 
+# At 0.1 seconds per step, the one-second edge fits at most ten steps.
 AS_RRT_CONNECT_MEMPBGA: &rrt
   mempbga_starting_N_min: 8
-  mempbga_starting_N_max: 12
+  mempbga_starting_N_max: 10
 
 AS_RRT_CONNECT_BESTP_MEMPBGA: &bestp
   <<: *rrt
