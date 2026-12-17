@@ -1,3 +1,4 @@
+from math import pi
 from pathlib import Path
 
 from launch import LaunchDescription
@@ -46,7 +47,7 @@ def generate_launch_description():
                 "--x", "0",
                 "--y", "0",
                 "--z", "0",
-                "--roll", "0",
+                "--roll", str(pi / 2),
                 "--pitch", "0",
                 "--yaw", "0",
                 "--frame-id", "world",

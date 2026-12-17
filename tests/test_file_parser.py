@@ -21,12 +21,13 @@ import unittest
 import csv
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from trajsim2d_core.file_parser import (
     load_canvas_from_file,
     save_canvas_to_file,
     save_trajectory_to_file,
 )
-from trajsim2d_core.calculations import Trajectory, evaluate_trajectory
+from trajsim2d_core.calculations import AdhesionEvaluation, Trajectory, evaluate_trajectory
 from trajsim2d_core.twodmanip import PlanarManipulator
 import numpy as np
 
@@ -107,6 +108,28 @@ class TestSaveTrajectory(unittest.TestCase):
             self.manip.link_lengths,
         )
             
+
+    def test_save_planner_adhesion_evaluation(self):
+        self.traj.adhesion_evaluation = AdhesionEvaluation(
+            base_wrench=np.full((3, 3), 20.0),
+            contact_margins=np.tile([10.0, 4.0, 2.0], (3, 1)),
+            margin=np.array([0.11, 0.10, 0.09]),
+            minimum_margin=0.1,
+        )
+        evaluate_trajectory(self.traj, self.manip)
+
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            save_trajectory_to_file(folder, self.traj, self.manip)
+            with (folder / "trajectory.csv").open(newline="") as file:
+                rows = list(csv.DictReader(file))
+            metadata = json.loads((folder / "metadata.json").read_text())
+
+        self.assertEqual([row["adhesion_failed"] for row in rows], ["False", "True", "True"])
+        self.assertEqual([float(row["adhesion_margin_n"]) for row in rows], [0.11, 0.10, 0.09])
+        self.assertEqual(float(rows[0]["Mz"]), 20.0)
+        self.assertEqual(float(rows[0]["adhesion_tipping_margin_nm"]), 2.0)
+        self.assertEqual(metadata["minimum_adhesion_n"], 0.1)
 
     def test_save_and_load_canvas_with_arm(self):
         border = np.array([[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]])

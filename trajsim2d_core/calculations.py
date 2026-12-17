@@ -24,6 +24,7 @@
 ###############################################################################
 
 # Imports
+from dataclasses import dataclass
 import threading
 import time
 from trajsim2d_core.utils import calc_array_diff_array, get_array_midpoints
@@ -51,6 +52,16 @@ class Path:
     
 
 
+@dataclass(frozen=True)
+class AdhesionEvaluation:
+    """Adhesion-safe planner model results at the trajectory waypoints."""
+
+    base_wrench: np.ndarray
+    contact_margins: np.ndarray
+    margin: np.ndarray
+    minimum_margin: float
+
+
 class Trajectory:
     """
     ## @brief Data structure to hold trajectory information
@@ -75,6 +86,7 @@ class Trajectory:
         # Supplied knot derivatives are used for playback and take priority for wrench evaluation.
         self.waypoint_velocities = waypoint_velocities
         self.waypoint_accelerations = waypoint_accelerations
+        self.adhesion_evaluation = None
         
         N, n = self.q.shape
 
@@ -220,7 +232,12 @@ def evaluate_trajectory(traj: Trajectory, manip: PlanarManipulator, obj=None):
     dqdot = calc_array_diff_array(traj.qdot)
     dqdt = get_array_midpoints(dt)
     traj.qdotdot = dqdot / dqdt[:, np.newaxis]
-    velocities, accelerations = _wrench_waypoint_derivatives(traj, dt)
+    adhesion = traj.adhesion_evaluation
+    if adhesion is None:
+        velocities, accelerations = _wrench_waypoint_derivatives(traj, dt)
+    else:
+        traj.base_wrench[:] = adhesion.base_wrench
+        traj.adhesion_exceeded[:] = adhesion.margin > adhesion.minimum_margin
     
     ## for all timepoints
     for i in range(len(traj.time)):
@@ -228,12 +245,12 @@ def evaluate_trajectory(traj: Trajectory, manip: PlanarManipulator, obj=None):
         # calculate torque # static for now
         traj.tau[i] = calculate_torque(manip, traj.base_tf, traj.q[i])
 
-        # calculate base wrench force
-        traj.base_wrench[i] = calculate_base_wrench_force(
-            manip, traj.base_tf, traj.q[i],
-            qdot=velocities[i], qdotdot=accelerations[i], tau=traj.tau[i],
-        )
-        traj.adhesion_exceeded[i] = adhesion_exceeded(traj.base_wrench[i],manip.end_effector)
+        if adhesion is None:
+            traj.base_wrench[i] = calculate_base_wrench_force(
+                manip, traj.base_tf, traj.q[i],
+                qdot=velocities[i], qdotdot=accelerations[i], tau=traj.tau[i],
+            )
+            traj.adhesion_exceeded[i] = adhesion_exceeded(traj.base_wrench[i], manip.end_effector)
     
         # check if in collision
         traj.in_collision[i] = manip.in_collision(traj.q[i], objs=obj,base_transform=traj.base_tf)

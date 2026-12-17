@@ -12,6 +12,14 @@ find_package(std_msgs REQUIRED)
 find_package(tf2_msgs REQUIRED)
 find_package(trajectory_msgs REQUIRED)
 find_package(moveit_msgs REQUIRED)
+find_package(adhesion_safe_motion_planning QUIET)
+
+if(adhesion_safe_motion_planning_FOUND)
+  add_executable(evaluate_adhesion src/evaluate_adhesion.cpp)
+  target_compile_features(evaluate_adhesion PRIVATE cxx_std_17)
+  target_link_libraries(evaluate_adhesion PRIVATE adhesion_safe_motion_planning::adhesion_safe_motion_planning)
+  install(TARGETS evaluate_adhesion DESTINATION lib/${PROJECT_NAME})
+endif()
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "action/Simulation.action"
@@ -24,6 +32,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
 # package. Install the node module into that directory instead of invoking
 # ament_python_install_package, whose package-name filter would exclude it.
 install(FILES
+  ${PROJECT_NAME}/adhesion.py
   ${PROJECT_NAME}/auto_node.py
   ${PROJECT_NAME}/moveit_launch.py
   ${PROJECT_NAME}/moveit_node.py

@@ -151,6 +151,7 @@ from trajsim2d_core.twodmanip import PlanarManipulator
 from trajsim2d_core.geometry_canvas import GeometryCanvas
 from trajsim2d_core.visualisation import initialise_visualisation, update_trajectory_visualisation
 from trajsim2d_core.calculations import Trajectory, calculate_torque, evaluate_trajectory_threaded
+from trajsim2d_ros.adhesion import evaluate_adhesion
 from trajsim2d_core.shape_utils import decompose_to_convex_shapes
 from trajsim2d_ros.action import Simulation, MoveitRequest
 from trajsim2d_ros.srv import RestartMoveit
@@ -536,7 +537,7 @@ class TrajSim2DNode(Node):
 
         return "\n".join(lines)
 
-    def _trajectory_callback(self, message: JointTrajectory) -> Optional[Trajectory]:
+    def _trajectory_callback(self, message: JointTrajectory, planner_id: str = "") -> Optional[Trajectory]:
         self.get_logger().debug(self._joint_trajectory_info(message))
         
         if self.manipulator is None:
@@ -545,8 +546,11 @@ class TrajSim2DNode(Node):
         
         try:
             trajectory = trajectory_from_message(message, self.manipulator.n, self.base_transform, direction=-1.0)
-        except ValueError as error:
-            self.get_logger().error(str(error))
+            if self.pipeline_id == "adhesion_safe":
+                trajectory.adhesion_evaluation = evaluate_adhesion(message, self.config_dir, planner_id)
+        except (OSError, ValueError, RuntimeError, KeyError, ET.ParseError, yaml.YAMLError) as error:
+            self._pending_goal_error = f"TRAJECTORY_EVALUATION_FAILED: {error}"
+            self.get_logger().error(self._pending_goal_error)
             return None
 
         self.positions, self.velocities = trajectory.sample(0.0)
@@ -1100,7 +1104,7 @@ class TrajSim2DNode(Node):
                     self.state = self.CONVERTING_TRAJECTORY
                     trajectory = self._convert_trajectory(self._moveit_result)
                     if trajectory is None:
-                        self._pending_goal_error = "INVALID_JOINT_TRAJECTORY"
+                        self._pending_goal_error = self._pending_goal_error or "INVALID_JOINT_TRAJECTORY"
                         self.state = self.IDLE
                     else:
                         self.state = self.SIMULATING
@@ -1800,7 +1804,8 @@ class TrajSim2DNode(Node):
             self._moveit_result = None
     
     def _convert_trajectory(self, moveit_result: MoveGroup.Result) -> Optional[Trajectory]:
-        return self._trajectory_callback(moveit_result.planned_trajectory.joint_trajectory)
+        return self._trajectory_callback(moveit_result.planned_trajectory.joint_trajectory,
+                                         self._pending_goal.request.planner_id)
     
     def _moveit_cancel_goal(self) -> None:
         goal_handle = self._moveit_goal_handle

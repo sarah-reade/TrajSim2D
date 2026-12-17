@@ -218,6 +218,7 @@ def save_trajectory_to_file(foldername, trajectory: Trajectory, manip: PlanarMan
         os.makedirs(foldername)
     
     foldername = str(foldername)
+    adhesion = trajectory.adhesion_evaluation
     with open(foldername + "/trajectory.csv", 'w') as f:
         # Write header
         header = ["time"] \
@@ -235,6 +236,8 @@ def save_trajectory_to_file(foldername, trajectory: Trajectory, manip: PlanarMan
                     "adhesion_sliding_margin_n",
                     "adhesion_tipping_margin_nm",
                 ]
+        if adhesion is not None:
+            header.append("adhesion_margin_n")
         f.write(",".join(header) + "\n")
         
         # Write data
@@ -247,7 +250,10 @@ def save_trajectory_to_file(foldername, trajectory: Trajectory, manip: PlanarMan
             qdotdot_str = ",".join([str(trajectory.qdotdot[i, j]) for j in range(trajectory.qdotdot.shape[1])]) \
                         if i < trajectory.qdotdot.shape[0] else ",".join([""] * trajectory.qdotdot.shape[1])
 
-            margins = adhesion_margins(trajectory.base_wrench[i], manip.end_effector)
+            if adhesion is None:
+                margins = adhesion_margins(trajectory.base_wrench[i], manip.end_effector)
+            else:
+                margins = (*adhesion.contact_margins[i], adhesion.margin[i])
             line = (
                 f"{trajectory.time[i]}," +
                 ",".join([str(trajectory.q[i, j]) for j in range(trajectory.q.shape[1])]) + "," +
@@ -263,7 +269,7 @@ def save_trajectory_to_file(foldername, trajectory: Trajectory, manip: PlanarMan
             )
             f.write(line + "\n")
            
-    trajectory_metadata = json.dumps({
+    trajectory_metadata = {
         "timestamp": time.time(),
         "base_tf": [[float(v) for v in row] for row in trajectory.base_tf.tolist()],
         "manipulator_parameters": {
@@ -275,11 +281,13 @@ def save_trajectory_to_file(foldername, trajectory: Trajectory, manip: PlanarMan
                 manip.joint_limits.position
             ),
         }
-    }, indent=2)
+    }
+    if adhesion is not None:
+        trajectory_metadata.update(adhesion_model="adhesion_safe", minimum_adhesion_n=adhesion.minimum_margin)
     
     with open(foldername + "/metadata.json", 'w') as f:
         # Write metadata header
-        f.write(str(trajectory_metadata))
+        json.dump(trajectory_metadata, f, indent=2)
 
             
 def load_trajectory_from_file(filename) -> Trajectory:

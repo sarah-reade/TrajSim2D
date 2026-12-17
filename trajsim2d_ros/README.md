@@ -36,8 +36,13 @@ package:
 
 ```bash
 colcon build --packages-select trajsim2d_ros --symlink-install
-ros2 run trajsim2d_ros trajsim2d_node
+ros2 launch trajsim2d_ros trajsim2d.launch.py
 ```
+
+Set RViz's **Fixed Frame** to `world` for a Z-up view. The standalone and
+MoveIt launches publish a static transform that maps a point `(x, y, 0)` in
+the simulator's `map` frame to `(x, 0, y)` in `world`. The costmap and goal
+end-effector pose are still published in the planar `map` frame.
 
 The MoveIt node waits up to 10 seconds for `/apply_planning_scene` to become
 available. After sending the scene, it waits for the separate
@@ -82,6 +87,14 @@ Use `apf_retiming_budget_s:=2.5` to set the retiming budget in seconds. The
 budget defaults to 2.5 seconds and is capped by the planning request's remaining time.
 
 ### Adhesion-safe planner diagnostics
+
+For `adhesion_safe` runs, TrajSim2D evaluates the returned waypoint positions,
+velocities, and accelerations with the planner's URDF-based dynamics and contact
+solver. `trajectory.csv` includes `adhesion_margin_n`, and `adhesion_failed`
+indicates that the margin did not exceed the configured minimum. The sliding
+margin includes torsion about the contact normal. Other pipelines use the
+simulator's planar evaluator. Build `trajsim2d_ros` with
+`adhesion_safe_motion_planning` available to enable this evaluation.
 
 The parallel benchmark, single benchmark, and interactive MoveIt launches
 save diagnostics by default. Pass `save_planner_diagnostics:=false` to turn
