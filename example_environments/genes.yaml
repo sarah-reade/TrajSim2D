@@ -1,7 +1,9 @@
 # Starting search ranges for the TrajSim2D MoveIt defaults.
-# The MoveIt launches load this file by default. The existing step-size
-# settings also apply, and omitted bit widths default to 8.
+# The MoveIt launches load this file by default. Omit both bounds to keep a
+# gene at its baseline value. Active genes default to 8 bits.
 AS_APF_MEMPBGA:
+  mempbga_step_size_min: 0.001
+  mempbga_step_size_max: 0.1
   mempbga_n_min: 1.5
   mempbga_n_max: 2.5
   mempbga_k_att_min: 0.8
@@ -17,6 +19,8 @@ AS_APF_MEMPBGA:
 
 # At 0.1 seconds per step, the one-second edge fits at most ten steps.
 AS_RRT_CONNECT_MEMPBGA: &rrt
+  mempbga_step_size_min: 0.02
+  mempbga_step_size_max: 2.0
   mempbga_starting_N_min: 8
   mempbga_starting_N_max: 10
 
@@ -44,8 +48,8 @@ AS_RRT_CONNECT_TRAN_MEMPBGA: &tran
   mempbga_joint_field_of_influence_max: 0.36
   mempbga_obstacle_field_of_influence_min: 0.08
   mempbga_obstacle_field_of_influence_max: 0.12
-  mempbga_adhesion_field_of_influence_min: 4.0
-  mempbga_adhesion_field_of_influence_max: 6.0
+  mempbga_adhesion_field_of_influence_min: 2.0
+  mempbga_adhesion_field_of_influence_max: 10.0
 
 AS_RRT_CONNECT_LUCK_MEMPBGA: &luck
   <<: *rrt
@@ -84,6 +88,7 @@ AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_MEMPBGA: &bestp_tran_luck_gold
 # LAZY variants without BESTP explore at 0.2 seconds per step, so a
 # one-second edge can fit at most five steps. BESTP extends on the fine grid.
 AS_RRT_CONNECT_LAZY_MEMPBGA: &lazy
+  <<: *rrt
   mempbga_starting_N_min: 3
   mempbga_starting_N_max: 5
 
