@@ -16,25 +16,9 @@ import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
 import yaml
-from collections.abc import Mapping
 
-_ADHESION_SAFE_SHARED_CONFIG = {
-    "dynamic_step_size": 0.05,
-    "maximum_edge_duration": 5.0,
-    "initial_horizon": 3,
-    "position_tolerance": 0.0001,
-    "minimum_clearance": 0.0,
-    "minimum_adhesion": 0.1,
-    "obstacle_influence": 0.1,
-    "joint_limit_influence": 0.3,
-    "adhesion_influence": 5.0,
-    "repulsive_gain": 1.0,
-    "goal_power": 2.0,
-    "potential_cap": 10.0,
-    "default_acceleration": 1.0,
-    "jerk_limit": 8.0,
-    "use_mpc_steering": True
-}
+from trajsim2d_ros.moveit_defaults import ADHESION_SAFE_APF_CONFIG, ADHESION_SAFE_SHARED_CONFIG
+from collections.abc import Mapping
 
 _ADHESION_SAFE_RRT_CONNECT = {
     "max_iterations": 1000000,
@@ -46,9 +30,9 @@ _ADHESION_SAFE_RRT_CONNECT = {
 _ADHESION_SAFE_RRT_VARIANTS = (
     ("BESTP", {"acceleration_neighbours": 4}),
     ("TRAN", {
-        "temperature": 0.1,
-        "temperature_factor": 2.0,
-        "transition_normalisation": 1.0,
+        "temperature": 0.08,
+        "temperature_factor": 1.6,
+        "transition_normalisation": 0.8,
         "transition_rejections": 1,
     }),
     ("LUCK", {}),
@@ -58,16 +42,13 @@ _ADHESION_SAFE_RRT_VARIANTS = (
 
 _ADHESION_SAFE_MEMPBGA_CONFIG = {
     "mempbga_subpopulations": 4,
-    "mempbga_population_size": 6,
+    "mempbga_population_size": 8,
     "mempbga_parents": 2,
     "mempbga_children": 2,
     "mempbga_mutation_rate": 0.1,
     "mempbga_inner_iterations": 1,
-    "mempbga_outer_iterations": 10,
+    "mempbga_outer_iterations": 5,
     "mempbga_budget_fraction": 0.65,
-    "mempbga_step_size_min_scale": 0.1,
-    "mempbga_step_size_max_scale": 10.0,
-    "mempbga_step_size_bits": 8,
 }
 
 
@@ -79,11 +60,7 @@ def _build_adhesion_safe_planner_configs():
             for planner_id, settings in rrt_configs.items()
         })
     baselines = {
-        "AS_APF": {
-            "max_iterations": 100000,
-            "step_size": 0.01,
-            "attractive_gain": 1.0,
-        },
+        "AS_APF": ADHESION_SAFE_APF_CONFIG.copy(),
         **rrt_configs,
     }
     # The plugin inherits baseline settings for each tuned planner.
@@ -103,6 +80,8 @@ def _load_mempbga_gene_bounds(filename):
     path = Path(filename).expanduser()
     with path.open() as stream:
         overrides = yaml.safe_load(stream)
+    if overrides is None:
+        return {}
     if not isinstance(overrides, dict):
         raise ValueError(f"{path}: expected a mapping from MemPBGA planner IDs to gene bounds")
     for planner_id, settings in overrides.items():
@@ -112,7 +91,7 @@ def _load_mempbga_gene_bounds(filename):
             raise ValueError(f"{path}: expected a parameter mapping for {planner_id}")
         for key, value in settings.items():
             if not isinstance(key, str) or not re.fullmatch(
-                r"mempbga_(?!step_size_)[a-zA-Z][a-zA-Z0-9_]*_(?:min|max|bits)", key
+                r"mempbga_[a-zA-Z][a-zA-Z0-9_]*_(?:min|max|bits)", key
             ):
                 raise ValueError(f"{path}: invalid gene setting {key!r} for {planner_id}")
             if type(value) not in (int, float):
@@ -122,7 +101,6 @@ def _load_mempbga_gene_bounds(filename):
 
 import rclpy
 from geometry_msgs.msg import Point, Pose, PoseStamped, TransformStamped
-from shape_msgs.msg import SolidPrimitive
 from shape_msgs.msg import Mesh, MeshTriangle
 from nav_msgs.msg import OccupancyGrid
 from rclpy.action import ActionServer, GoalResponse, ActionClient
@@ -156,6 +134,10 @@ from trajsim2d_core.shape_utils import decompose_to_convex_shapes
 from trajsim2d_ros.action import Simulation, MoveitRequest
 from trajsim2d_ros.srv import RestartMoveit
 from trajsim2d_ros.trajectory import trajectory_from_message
+from trajsim2d_ros.moveit_scene import (
+    BASE_FRAME, COSTMAP_RESOLUTION, MAP_FRAME, SCENE_Z_MAX, SCENE_Z_MIN,
+    costmap_to_planning_world, create_cost_map, generate_srdf, gravity_in_base,
+)
 
 
 class TrajSim2DNode(Node):
@@ -350,9 +332,9 @@ class TrajSim2DNode(Node):
 
     def __init__(self) -> None:
         super().__init__("trajsim2d")
-        self.declare_parameter("frame_id", "map")
-        self.declare_parameter("base_frame", "base_link")
-        self.declare_parameter("resolution", 0.05)
+        self.declare_parameter("frame_id", MAP_FRAME)
+        self.declare_parameter("base_frame", BASE_FRAME)
+        self.declare_parameter("resolution", COSTMAP_RESOLUTION)
         self.declare_parameter("publish_rate", 30.0)
         self.declare_parameter("goal_tolerance", 0.01)
         self.declare_parameter("robot_description", "")
@@ -438,8 +420,8 @@ class TrajSim2DNode(Node):
 
         # Collision geometry settings
         self._moveit_planning_frame = "world"
-        self._moveit_scene_z_min = -0.05
-        self._moveit_scene_z_max = 0.05
+        self._moveit_scene_z_min = SCENE_Z_MIN
+        self._moveit_scene_z_max = SCENE_Z_MAX
 
         # Cancellation state
         self._moveit_cancel_future = None
@@ -688,7 +670,7 @@ class TrajSim2DNode(Node):
             message = String()
             message.data = robot_description
             self.robot_description_pub.publish(message)
-            semantic_robot_description  = self._generate_srdf(robot_description)
+            semantic_robot_description  = generate_srdf(robot_description)
             message = String()
             message.data = semantic_robot_description
             self.semantic_robot_description_pub.publish(message)
@@ -759,7 +741,7 @@ class TrajSim2DNode(Node):
             raise ValueError("Robot description is not a valid URDF")
 
         # The SRDF must define planning groups for MoveIt.
-        srdf = self._generate_srdf(self.description)
+        srdf = generate_srdf(self.description)
 
         if not srdf:
             raise ValueError(
@@ -854,10 +836,9 @@ class TrajSim2DNode(Node):
                     for adapter in planner_config["request_adapters"].split()
                     if adapter != "default_planner_request_adapters/AddTimeOptimalParameterization"
                 )
-                planner_config.update(_ADHESION_SAFE_SHARED_CONFIG)
+                planner_config.update(ADHESION_SAFE_SHARED_CONFIG)
                 # MoveIt's fixed root coincides with the simulator's base frame.
-                gravity_xy = self.base_transform[:2, :2].T @ np.array([0.0, -9.81])
-                planner_config["gravity"] = [*gravity_xy.tolist(), 0.0]
+                planner_config["gravity"] = gravity_in_base(self.base_transform)
                 planner_config["save_planner_diagnostics"] = self._save_planner_diagnostics
                 planner_config["retime_validated_apf_path"] = self.get_parameter("retime_validated_apf_path").value
                 planner_config["apf_retiming_budget_s"] = self.get_parameter("apf_retiming_budget_s").value
@@ -906,84 +887,6 @@ class TrajSim2DNode(Node):
         }
 
         return joint_limits
-    
-    def _generate_srdf(self,urdf: str) -> str:
-        root = ET.fromstring(urdf)
-
-        links = {
-            link.attrib["name"]
-            for link in root.findall("link")
-        }
-
-        joints = root.findall("joint")
-
-        # Find the root link: a link that is never a joint's child.
-        child_links = {
-            joint.find("child").attrib["link"]
-            for joint in joints
-        }
-
-        roots = links - child_links
-
-        if len(roots) != 1:
-            raise ValueError(f"Expected one root link, got {roots}")
-
-        base_link = roots.pop()
-
-        # Follow the serial chain from the base.
-        current_link = base_link
-        chain_joints = []
-
-        while True:
-            children = [
-                joint for joint in joints
-                if joint.find("parent").attrib["link"] == current_link
-            ]
-
-            if not children:
-                break
-
-            if len(children) != 1:
-                raise ValueError(
-                    f"Expected a serial chain at {current_link}"
-                )
-
-            joint = children[0]
-            current_link = joint.find("child").attrib["link"]
-
-            if joint.attrib["type"] in ("revolute", "continuous", "prismatic"):
-                chain_joints.append(joint)
-
-        if not chain_joints:
-            raise ValueError("No movable joints found")
-
-        tip_link = current_link
-        robot_name = root.attrib["name"]
-
-        srdf = ET.Element("robot", {"name": robot_name})
-        
-        ET.SubElement(
-            srdf,
-            "virtual_joint",
-            {
-                "name": "world_joint",
-                "type": "fixed",
-                "parent_frame": "map",
-                "child_link": base_link,
-            },
-        )
-
-        group = ET.SubElement(srdf, "group", {"name": "manipulator"})
-        ET.SubElement(
-            group,
-            "chain",
-            {
-                "base_link": base_link,
-                "tip_link": tip_link,
-            },
-        )
-
-        return ET.tostring(srdf, encoding="unicode")
     
     def _get_joint_list(self,n:int) -> str:
         joint_string = "joint_"
@@ -1379,143 +1282,11 @@ class TrajSim2DNode(Node):
         return polygon, triangles
     
     def _costmap2planningworld(self, costmap: OccupancyGrid) -> PlanningSceneWorld:
-        planning_world = PlanningSceneWorld()
-        
-        width = costmap.info.width
-        height = costmap.info.height
-        resolution = costmap.info.resolution
-        origin = costmap.info.origin
-
-        if width == 0 or height == 0 or resolution <= 0.0:
-            return planning_world
-
-        # 2D homogeneous transform: base_frame -> map.
-        T_map_base = np.asarray(
-            self.base_transform, dtype=float
-        ).reshape(3, 3)
-
-        # Inverse transform: map -> base_frame.
-        T_base_map = np.linalg.inv(T_map_base)
-
-        data = costmap.data
-        occupied_threshold = 50
-
-        # Box height and centre in the planning scene.
-        z_min = float(self._moveit_scene_z_min)
-        z_max = float(self._moveit_scene_z_max)
-
-        if z_max <= z_min:
-            raise ValueError(
-                f"Invalid planning scene Z limits: "
-                f"z_min={z_min}, z_max={z_max}"
-            )
-
-        box_height = z_max - z_min
-        box_center_z = (z_min + z_max) / 2.0
-
-        # Costmap origin yaw.
-        yaw_origin = 2.0 * np.arctan2(
-            origin.orientation.z,
-            origin.orientation.w,
+        return costmap_to_planning_world(
+            costmap, self.base_transform, self.base_frame,
+            self._moveit_scene_z_min, self._moveit_scene_z_max,
         )
 
-        c = np.cos(yaw_origin)
-        s = np.sin(yaw_origin)
-        R_map_grid = np.array([
-            [c, -s],
-            [s,  c],
-        ])
-
-        # Rotation from map coordinates into base_frame.
-        R_base_map = T_base_map[:2, :2]
-
-        # Transform the costmap origin's orientation into base_frame.
-        R_base_grid = R_base_map @ R_map_grid
-        yaw_base_grid = np.arctan2(
-            R_base_grid[1, 0],
-            R_base_grid[0, 0],
-        )
-
-        qz = float(np.sin(yaw_base_grid / 2.0))
-        qw = float(np.cos(yaw_base_grid / 2.0))
-
-        # OccupancyGrid data is row-major: index = y * width + x.
-        occupied = [
-            data[y * width + x] >= occupied_threshold
-            for y in range(height)
-            for x in range(width)
-        ]
-
-        # Merge contiguous occupied cells into horizontal runs.
-        for y in range(height):
-            x = 0
-
-            while x < width:
-                if not occupied[y * width + x]:
-                    x += 1
-                    continue
-
-                start_x = x
-
-                while x < width and occupied[y * width + x]:
-                    x += 1
-
-                run_width = x - start_x
-
-                # Centre of this run in the costmap grid coordinates.
-                p_grid = np.array([
-                    (start_x + run_width / 2.0) * resolution,
-                    (y + 0.5) * resolution,
-                    1.0,
-                ])
-
-                # Convert grid position into map coordinates.
-                # Include the costmap origin translation.
-                p_map = np.array([
-                    origin.position.x,
-                    origin.position.y,
-                ]) + R_map_grid @ p_grid[:2]
-
-                p_map_h = np.array([
-                    p_map[0],
-                    p_map[1],
-                    1.0,
-                ])
-
-                # Convert map position into base_frame coordinates.
-                p_base = T_base_map @ p_map_h
-
-                collision = CollisionObject()
-                collision.header = deepcopy(costmap.header)
-                collision.header.frame_id = self.base_frame
-                collision.id = f"costmap_{start_x}_{y}"
-
-                box = SolidPrimitive()
-                box.type = SolidPrimitive.BOX
-                box.dimensions = [
-                    run_width * resolution,
-                    resolution,
-                    box_height,
-                ]
-
-                pose = Pose()
-                pose.position.x = float(p_base[0])
-                pose.position.y = float(p_base[1])
-                pose.position.z = box_center_z
-
-                pose.orientation.x = 0.0
-                pose.orientation.y = 0.0
-                pose.orientation.z = qz
-                pose.orientation.w = qw
-
-                collision.primitives.append(box)
-                collision.primitive_poses.append(pose)
-                collision.operation = CollisionObject.ADD
-
-                planning_world.collision_objects.append(collision)
-
-        return planning_world
-    
     def _set_planning_scene(
         self,
         planning_scene: PlanningScene,
@@ -2144,182 +1915,7 @@ class TrajSim2DNode(Node):
         return math.sin(yaw / 2.0), math.cos(yaw / 2.0)
 
     def _create_cost_map(self, stamp) -> OccupancyGrid:
-        scene_polygons = [
-            polygon
-            for polygon in [self.border, *self.obstacles]
-            if polygon is not None
-        ]
-
-        points = (
-            np.vstack(scene_polygons)
-            if scene_polygons
-            else np.array([[0.0, 0.0], [1.0, 1.0]])
-        )
-
-        resolution = self.resolution
-
-        minimum = (
-            np.floor(points.min(axis=0) / resolution) * resolution
-        )
-        maximum = (
-            np.ceil(points.max(axis=0) / resolution) * resolution
-        )
-
-        width = max(
-            1,
-            int(round((maximum[0] - minimum[0]) / resolution)) + 1,
-        )
-        height = max(
-            1,
-            int(round((maximum[1] - minimum[1]) / resolution)) + 1,
-        )
-
-        # Cell centres.
-        x = minimum[0] + resolution * (np.arange(width) + 0.5)
-        y = minimum[1] + resolution * (np.arange(height) + 0.5)
-
-        xx, yy = np.meshgrid(x, y)
-
-        occupied = np.zeros((height, width), dtype=bool)
-
-        # Obstacles.
-        for polygon in self.obstacles:
-            if polygon is None or len(polygon) < 3:
-                continue
-
-            occupied |= self._points_inside_polygon(
-                xx,
-                yy,
-                polygon,
-            )
-
-        # Border.
-        if self.border is not None and len(self.border) >= 2:
-            occupied |= self._points_near_polygon_boundary(
-                xx,
-                yy,
-                self.border,
-                resolution,
-            )
-
-        data = np.full((height, width), -1, dtype=np.int8)
-        data[occupied] = 100
-
-        message = OccupancyGrid()
-        message.header.stamp = stamp
-        message.header.frame_id = self.frame_id
-
-        message.info.resolution = resolution
-        message.info.width = width
-        message.info.height = height
-
-        message.info.origin.position.x = float(minimum[0])
-        message.info.origin.position.y = float(minimum[1])
-        message.info.origin.orientation.w = 1.0
-
-        message.data = data.ravel().tolist()
-
-        return message
-
-
-    @staticmethod
-    def _points_inside_polygon(
-        xx: np.ndarray,
-        yy: np.ndarray,
-        polygon: np.ndarray,
-    ) -> np.ndarray:
-        """
-        Vectorized ray-casting point-in-polygon test.
-        """
-
-        x = xx.ravel()
-        y = yy.ravel()
-
-        first = polygon
-        second = np.roll(polygon, -1, axis=0)
-
-        x1 = first[:, 0]
-        y1 = first[:, 1]
-        x2 = second[:, 0]
-        y2 = second[:, 1]
-
-        inside = np.zeros(x.shape, dtype=bool)
-
-        for i in range(len(polygon)):
-            yi = y1[i]
-            yj = y2[i]
-            xi = x1[i]
-            xj = x2[i]
-
-            crosses = (yi > y) != (yj > y)
-
-            if not np.any(crosses):
-                continue
-
-            crossing_x = (
-                (xj - xi) * (y[crosses] - yi) / (yj - yi) + xi
-            )
-
-            inside[crosses] ^= x[crosses] < crossing_x
-
-        return inside.reshape(xx.shape)
-
-
-    @staticmethod
-    def _points_near_polygon_boundary(
-        xx: np.ndarray,
-        yy: np.ndarray,
-        polygon: np.ndarray,
-        resolution: float,
-    ) -> np.ndarray:
-        """
-        Vectorized test for grid-cell centres near a polygon boundary.
-        """
-
-        x = xx.ravel()
-        y = yy.ravel()
-
-        near = np.zeros(x.shape, dtype=bool)
-
-        threshold_squared = (resolution * np.sqrt(2.0) * 0.5) ** 2
-
-        first = polygon
-        second = np.roll(polygon, -1, axis=0)
-
-        for p1, p2 in zip(first, second):
-            dx = p2[0] - p1[0]
-            dy = p2[1] - p1[1]
-
-            length_squared = dx * dx + dy * dy
-
-            if length_squared == 0.0:
-                distance_squared = (
-                    (x - p1[0]) ** 2 +
-                    (y - p1[1]) ** 2
-                )
-            else:
-                projection = (
-                    (x - p1[0]) * dx +
-                    (y - p1[1]) * dy
-                ) / length_squared
-
-                projection = np.clip(projection, 0.0, 1.0)
-
-                closest_x = p1[0] + projection * dx
-                closest_y = p1[1] + projection * dy
-
-                distance_squared = (
-                    (x - closest_x) ** 2 +
-                    (y - closest_y) ** 2
-                )
-
-            near |= distance_squared <= threshold_squared
-
-            # Avoid doing more work once every cell is classified.
-            if near.all():
-                break
-
-        return near.reshape(xx.shape)
+        return create_cost_map(self.border, self.obstacles, self.resolution, self.frame_id, stamp)
 
 
 def main(args=None) -> None:

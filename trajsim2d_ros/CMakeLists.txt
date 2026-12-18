@@ -34,8 +34,10 @@ rosidl_generate_interfaces(${PROJECT_NAME}
 install(FILES
   ${PROJECT_NAME}/adhesion.py
   ${PROJECT_NAME}/auto_node.py
+  ${PROJECT_NAME}/moveit_defaults.py
   ${PROJECT_NAME}/moveit_launch.py
   ${PROJECT_NAME}/moveit_node.py
+  ${PROJECT_NAME}/moveit_scene.py
   ${PROJECT_NAME}/node.py
   ${PROJECT_NAME}/trajectory.py
   ${PROJECT_NAME}/direct_trajectory_test_node.py

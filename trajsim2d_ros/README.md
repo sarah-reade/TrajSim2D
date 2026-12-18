@@ -127,11 +127,14 @@ zero-based.
 
 All three MoveIt launches load the bundled [genes.yaml](../example_environments/genes.yaml)
 by default. Set `mempbga_gene_bounds_file:=/absolute/path/to/genes.yaml` to
-use different bounds, or set `mempbga_gene_bounds_file:=none` to run only
-the step-size search. The file maps exact `_MEMPBGA` planner IDs to MoveIt gene bounds.
+use different bounds, or set `mempbga_gene_bounds_file:=none` to keep every gene
+at its baseline value. An empty file has the same effect. The file maps exact
+`_MEMPBGA` planner IDs to MoveIt gene bounds.
 
 ```yaml
 AS_APF_MEMPBGA:
+  mempbga_step_size_min: 0.001
+  mempbga_step_size_max: 0.1
   mempbga_n_min: 1.0
   mempbga_n_max: 3.0
   mempbga_k_att_min: 0.8
@@ -143,8 +146,10 @@ AS_RRT_CONNECT_BESTP_MEMPBGA:
   mempbga_n_closest_acceleration_bits: 3
 ```
 
-The bounds activate each listed gene for that variant. Bit width defaults to
-8, and the existing step-size search runs with or without the file.
+Both bounds are required to activate a gene for that variant. Omit its keys
+to retain its baseline value. Equal valid bounds pin the gene to that value.
+Step-size bounds are absolute and use the same units as the planner's
+`step_size`. Optional bit widths default to 8.
 
 ### One-shot direct trajectory test
 
