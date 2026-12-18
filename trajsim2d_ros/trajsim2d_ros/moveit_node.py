@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from copy import deepcopy
 import math
 import re
@@ -14,90 +15,9 @@ import numpy as np
 import logging
 import shutil
 import xml.etree.ElementTree as ET
-from pathlib import Path
 import yaml
 
-from trajsim2d_ros.moveit_defaults import ADHESION_SAFE_APF_CONFIG, ADHESION_SAFE_SHARED_CONFIG
-from collections.abc import Mapping
-
-_ADHESION_SAFE_RRT_CONNECT = {
-    "max_iterations": 1000000,
-    "step_size": 0.2,
-    "position_neighbours": 12,
-    "velocity_neighbours": 6,
-}
-# Use the same suffix order as the adhesion-safe MoveIt planner manager.
-_ADHESION_SAFE_RRT_VARIANTS = (
-    ("BESTP", {"acceleration_neighbours": 4}),
-    ("TRAN", {
-        "temperature": 0.08,
-        "temperature_factor": 1.6,
-        "transition_normalisation": 0.8,
-        "transition_rejections": 1,
-    }),
-    ("LUCK", {}),
-    ("GOLD", {"maximum_step_size": 1.0, "golden_resets": 2}),
-    ("LAZY", {"lazy_dynamic_step_size": 0.2}),
-)
-
-_ADHESION_SAFE_MEMPBGA_CONFIG = {
-    "mempbga_subpopulations": 4,
-    "mempbga_population_size": 8,
-    "mempbga_parents": 2,
-    "mempbga_children": 2,
-    "mempbga_mutation_rate": 0.1,
-    "mempbga_inner_iterations": 1,
-    "mempbga_outer_iterations": 5,
-    "mempbga_budget_fraction": 0.65,
-}
-
-
-def _build_adhesion_safe_planner_configs():
-    rrt_configs = {"AS_RRT_CONNECT": _ADHESION_SAFE_RRT_CONNECT}
-    for suffix, overrides in _ADHESION_SAFE_RRT_VARIANTS:
-        rrt_configs.update({
-            f"{planner_id}_{suffix}": {**settings, **overrides}
-            for planner_id, settings in rrt_configs.items()
-        })
-    baselines = {
-        "AS_APF": ADHESION_SAFE_APF_CONFIG.copy(),
-        **rrt_configs,
-    }
-    # The plugin inherits baseline settings for each tuned planner.
-    tuned = {
-        f"{planner_id}_MEMPBGA": _ADHESION_SAFE_MEMPBGA_CONFIG.copy()
-        for planner_id in baselines
-    }
-    return {**baselines, **tuned}
-
-
-_ADHESION_SAFE_PLANNER_CONFIGS = _build_adhesion_safe_planner_configs()
-
-
-def _load_mempbga_gene_bounds(filename):
-    if not filename or filename == "none":
-        return {}
-    path = Path(filename).expanduser()
-    with path.open() as stream:
-        overrides = yaml.safe_load(stream)
-    if overrides is None:
-        return {}
-    if not isinstance(overrides, dict):
-        raise ValueError(f"{path}: expected a mapping from MemPBGA planner IDs to gene bounds")
-    for planner_id, settings in overrides.items():
-        if planner_id not in _ADHESION_SAFE_PLANNER_CONFIGS or not planner_id.endswith("_MEMPBGA"):
-            raise ValueError(f"{path}: unknown MemPBGA planner ID {planner_id!r}")
-        if not isinstance(settings, dict):
-            raise ValueError(f"{path}: expected a parameter mapping for {planner_id}")
-        for key, value in settings.items():
-            if not isinstance(key, str) or not re.fullmatch(
-                r"mempbga_[a-zA-Z][a-zA-Z0-9_]*_(?:min|max|bits)", key
-            ):
-                raise ValueError(f"{path}: invalid gene setting {key!r} for {planner_id}")
-            if type(value) not in (int, float):
-                raise ValueError(f"{path}: expected a numeric value for {planner_id}.{key}")
-    return overrides
-
+from trajsim2d_ros.moveit_defaults import load_planner_config, replace_mempbga_gene_bounds
 
 import rclpy
 from geometry_msgs.msg import Point, Pose, PoseStamped, TransformStamped
@@ -175,161 +95,6 @@ class TrajSim2DNode(Node):
         "pink":        ColorRGBA(r=1.0, g=0.4, b=0.7, a=1.0),
     }
     
-    PLUGIN_LIST = [
-        "adhesion_safe",
-        "ompl",
-        "pilz_industrial_motion_planner",
-        "chomp",
-        "stomp",
-        "trajopt",
-        "moveit_plugin_template",
-    ]
-    
-    PLANNER_CONFIGS = {
-        "ompl_interface/OMPLPlanner": {
-            "SBLkConfigDefault": {
-                "type": "geometric::SBL",
-                "range": 0.0,
-            },
-            "ESTkConfigDefault": {
-                "type": "geometric::EST",
-                "range": 0.0,
-            },
-            "LBKPIECEkConfigDefault": {
-                "type": "geometric::LBKPIECE",
-                "range": 0.0,
-            },
-            "BKPIECEkConfigDefault": {
-                "type": "geometric::BKPIECE",
-                "range": 0.0,
-            },
-            "KPIECEkConfigDefault": {
-                "type": "geometric::KPIECE",
-                "range": 0.0,
-            },
-            "RRTkConfigDefault": {
-                "type": "geometric::RRT",
-                "range": 0.0,
-            },
-            "RRTConnectkConfigDefault": {
-                "type": "geometric::RRTConnect",
-                "range": 0.0,
-            },
-            "RRTstarkConfigDefault": {
-                "type": "geometric::RRTstar",
-                "range": 0.0,
-            },
-            "TRRTkConfigDefault": {
-                "type": "geometric::TRRT",
-                "range": 0.0,
-            },
-            "PRMkConfigDefault": {
-                "type": "geometric::PRM",
-                "range": 0.0,
-            },
-            "PRMstarkConfigDefault": {
-                "type": "geometric::PRMstar",
-                "range": 0.0,
-            },
-            "FMTkConfigDefault": {
-                "type": "geometric::FMT",
-                "range": 0.0,
-            },
-            "BFMTkConfigDefault": {
-                "type": "geometric::BFMT",
-                "range": 0.0,
-            },
-            "PDSTkConfigDefault": {
-                "type": "geometric::PDST",
-                "range": 0.0,
-            },
-            "STRIDEkConfigDefault": {
-                "type": "geometric::STRIDE",
-                "range": 0.0,
-            },
-            "BiTRRTkConfigDefault": {
-                "type": "geometric::BiTRRT",
-                "range": 0.0,
-            },
-            "LBTRRTkConfigDefault": {
-                "type": "geometric::LBTRRT",
-                "range": 0.0,
-            },
-            "BiESTkConfigDefault": {
-                "type": "geometric::BiEST",
-                "range": 0.0,
-            },
-            "ProjESTkConfigDefault": {
-                "type": "geometric::ProjEST",
-                "range": 0.0,
-            },
-            "LazyPRMkConfigDefault": {
-                "type": "geometric::LazyPRM",
-                "range": 0.0,
-            },
-            "SPARSkConfigDefault": {
-                "type": "geometric::SPARS",
-                "range": 0.0,
-            },
-            "SPARStwokConfigDefault": {
-                "type": "geometric::SPARStwo",
-                "range": 0.0,
-            },
-            "AnytimePathShortening": {
-                "type": "geometric::AnytimePathShortening",
-                "range": 0.0,
-            },
-        },
-        # Pilz Industrial Motion Planner
-        "pilz_industrial_motion_planner": {
-            "PTP": {
-                "type": "pilz_industrial_motion_planner/CommandPlanner",
-            },
-            "LIN": {
-                "type": "pilz_industrial_motion_planner/CommandPlanner",
-            },
-            "CIRC": {
-                "type": "pilz_industrial_motion_planner/CommandPlanner",
-            },
-        },
-        # CHOMP
-        "chomp_interface/CHOMPPlanner": {
-            "chomp": {
-                "type": "chomp_interface/CHOMPPlanner",
-            },
-        },
-
-        # STOMP
-        "stomp_moveit/StompPlanner": {
-            "stomp": {
-                "type": "stomp_moveit/StompPlanner",
-            },
-        },
-
-        # TrajOpt (only if a compatible plugin is installed)
-        "trajopt_interface/TrajOptPlanner": {
-            "trajopt": {
-                "type": "trajopt_interface/TrajOptPlanner",
-            },
-        },
-        
-        # MoveIt planner template
-        "moveit_plugin_template/TemplatePlanner": {
-            "DirectLinePlanner": {
-                "num_steps": 100,
-            },
-            "WavyLinePlanner": {
-                "num_steps": 100,
-                "amplitude": 1.0,
-                "frequency": 1.0,
-            },
-        },
-
-        # The generated file is adhesion_safe_planning.yaml.
-        "adhesion_safe_moveit_plugin/AdhesionPlannerManager":
-            _ADHESION_SAFE_PLANNER_CONFIGS,
-    }
-
     def __init__(self) -> None:
         super().__init__("trajsim2d")
         self.declare_parameter("frame_id", MAP_FRAME)
@@ -340,13 +105,22 @@ class TrajSim2DNode(Node):
         self.declare_parameter("robot_description", "")
         self.declare_parameter("display_trajectory", False)
         self.declare_parameter("planning_scene_response_timeout", 10.0)
-        self.declare_parameter("rrt_seed", -1)
         self.declare_parameter("save_planner_diagnostics", False)
         self._save_planner_diagnostics = self.get_parameter("save_planner_diagnostics").value
-        self.declare_parameter("mempbga_gene_bounds_file", "")
-        self._mempbga_gene_bounds = _load_mempbga_gene_bounds(self.get_parameter("mempbga_gene_bounds_file").value)
-        self.declare_parameter("retime_validated_apf_path", True)
-        self.declare_parameter("apf_retiming_budget_s", 2.5)
+        self.declare_parameter("planner_config_file", "")
+        planner_config_file = self.get_parameter("planner_config_file").value
+        self._uses_packaged_planner_settings = not planner_config_file
+        self._planner_config_path, self._planner_configs = load_planner_config(planner_config_file)
+        self.get_logger().info(f"Loaded MoveIt planner settings from {self._planner_config_path}")
+
+        adhesion_safe = self._planner_configs["adhesion_safe"]
+        for name in ("rrt_seed", "retime_validated_apf_path", "apf_retiming_budget_s"):
+            self.declare_parameter(name, adhesion_safe[name])
+        self.declare_parameter("mempbga_gene_bounds_file", "none")
+        if self._uses_packaged_planner_settings:
+            replace_mempbga_gene_bounds(
+                adhesion_safe["planner_configs"], self.get_parameter("mempbga_gene_bounds_file").value
+            )
 
         self.canvas = None
         self.frame_id = str(self.get_parameter("frame_id").value)
@@ -800,68 +574,37 @@ class TrajSim2DNode(Node):
         with (config_dir / "joint_limits.yaml").open("w") as f:
             yaml.safe_dump(joint_limits, f,sort_keys=False)
         
-        # Setup all configuration file options
-        for plugin, planner_configs in self.PLANNER_CONFIGS.items():
-            joint_list = self._get_joint_list(self.manipulator.n)
-            planner_configs = deepcopy(planner_configs)
-            is_adhesion_safe = (
-                plugin == "adhesion_safe_moveit_plugin/AdhesionPlannerManager"
-            )
-            planner_config = {
-                "planning_plugin": plugin,
+        joint_list = self._get_joint_list(self.manipulator.n)
+        for pipeline, settings in self._planner_configs.items():
+            planner_config = deepcopy(settings)
+            planner_configs = planner_config["planner_configs"]
+            planner_config["manipulator"] = {"planner_configs": list(planner_configs)}
 
-                "request_adapters": (
-                    "default_planner_request_adapters/AddTimeOptimalParameterization "
-                    "default_planner_request_adapters/ResolveConstraintFrames "
-                    "default_planner_request_adapters/FixWorkspaceBounds "
-                    "default_planner_request_adapters/FixStartStateBounds "
-                    "default_planner_request_adapters/FixStartStateCollision "
-                    "default_planner_request_adapters/FixStartStatePathConstraints"
-                ),
-            }
-            if is_adhesion_safe:
-                rrt_seed = self.get_parameter("rrt_seed").value
+            if pipeline == "adhesion_safe":
+                if self._uses_packaged_planner_settings:
+                    for name in ("rrt_seed", "retime_validated_apf_path", "apf_retiming_budget_s"):
+                        planner_config[name] = self.get_parameter(name).value
+                    budget = planner_config["apf_retiming_budget_s"]
+                    if not math.isfinite(budget) or budget <= 0:
+                        raise ValueError("apf_retiming_budget_s must be finite and positive")
+                rrt_seed = planner_config.pop("rrt_seed")
                 if not -1 <= rrt_seed <= 0xFFFFFFFF:
                     raise ValueError("rrt_seed must be -1 or an unsigned 32-bit integer")
                 if rrt_seed == -1:
                     rrt_seed = time.time_ns() & 0xFFFFFFFF
                 self.get_logger().info(f"MoveIt RRT seed: {rrt_seed}")
-                for planner_id, settings in planner_configs.items():
+                for planner_id, params in planner_configs.items():
                     if planner_id.startswith("AS_RRT_CONNECT") and not planner_id.endswith("_MEMPBGA"):
-                        settings["seed"] = rrt_seed
-                for planner_id, bounds in self._mempbga_gene_bounds.items():
-                    planner_configs[planner_id].update(bounds)
-                planner_config["request_adapters"] = " ".join(
-                    adapter
-                    for adapter in planner_config["request_adapters"].split()
-                    if adapter != "default_planner_request_adapters/AddTimeOptimalParameterization"
-                )
-                planner_config.update(ADHESION_SAFE_SHARED_CONFIG)
+                        params.setdefault("seed", rrt_seed)
                 # MoveIt's fixed root coincides with the simulator's base frame.
                 planner_config["gravity"] = gravity_in_base(self.base_transform)
                 planner_config["save_planner_diagnostics"] = self._save_planner_diagnostics
-                planner_config["retime_validated_apf_path"] = self.get_parameter("retime_validated_apf_path").value
-                planner_config["apf_retiming_budget_s"] = self.get_parameter("apf_retiming_budget_s").value
                 planner_config["urdf_path"] = str(config_dir / "robot.urdf")
-                planner_config["planner_configs"] = planner_configs
-                planner_config["manipulator"] = {
-                    "planner_configs": list(planner_configs.keys()),
-                }
             else:
-                planner_config.update({
-                    "start_state_max_bounds_error": 0.1,
-                    "planner_configs": planner_configs,
-                    "manipulator": {
-                        "planner_configs": list(planner_configs.keys()),
-                        "projection_evaluator": f"joints({joint_list})",
-                    },
-                })
-            
-            for plugin_id in self.PLUGIN_LIST:
-                if plugin.startswith(plugin_id):
-                    with (config_dir / (plugin_id +"_planning.yaml")).open("w") as f:
-                        yaml.safe_dump(planner_config, f, sort_keys=False)
-                    break
+                planner_config["manipulator"]["projection_evaluator"] = f"joints({joint_list})"
+
+            with (config_dir / f"{pipeline}_planning.yaml").open("w", encoding="utf-8") as stream:
+                yaml.safe_dump(planner_config, stream, sort_keys=False)
 
         self.get_logger().info(
             f"Generated MoveIt configuration in {config_dir}"
@@ -1847,6 +1590,7 @@ class TrajSim2DNode(Node):
             "metadata": {
                 "pipeline_id": moveit_planner.pipeline_id,
                 "planner_id": moveit_planner.planner_id,
+                "planner_config_file": str(self._planner_config_path),
                 "group_name": moveit_planner.group_name,
                 "allowed_planning_time": moveit_planner.allowed_planning_time,
                 "num_planning_attempts": moveit_planner.num_planning_attempts,

@@ -9,6 +9,7 @@ import yaml
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
+from trajsim2d_ros.moveit_defaults import load_planner_config
 
 
 def _string_list(value):
@@ -40,6 +41,7 @@ def _load_config(path):
         raise ValueError("jobs must be a non-empty list")
 
     resolved_jobs = []
+    validated_planner_files = set()
     for index, job in enumerate(jobs, start=1):
         if not isinstance(job, dict) or not _string_list(job.get("environments")):
             raise ValueError(f"Job {index} must have a non-empty environments list")
@@ -56,7 +58,22 @@ def _load_config(path):
             if not environment.is_file():
                 raise ValueError(f"Job {index} environment file does not exist: {environment}")
             environments.append(str(environment))
-        resolved_jobs.append({"environments": environments, "planners": planners})
+        planner_file = ""
+        if "planner_config_file" in job:
+            filename = job["planner_config_file"]
+            if not isinstance(filename, str) or not filename.strip():
+                raise ValueError(f"{path}: job {index} planner_config_file must be a non-empty path")
+            planner_file = str((path.parent / Path(filename).expanduser()).resolve())
+        if planner_file not in validated_planner_files:
+            try:
+                load_planner_config(planner_file)
+            except ValueError as exc:
+                raise ValueError(f"{path}: job {index} planner configuration: {exc}") from exc
+            validated_planner_files.add(planner_file)
+        resolved_job = {"environments": environments, "planners": planners}
+        if planner_file:
+            resolved_job["planner_config_file"] = planner_file
+        resolved_jobs.append(resolved_job)
 
     return float(planning_time), repeats, resolved_jobs
 
@@ -76,23 +93,24 @@ def _launch_jobs(context):
         raise RuntimeError("ros2 is required to start the benchmark jobs")
     results_folder = LaunchConfiguration("results_folder").perform(context)
     save_planner_diagnostics = LaunchConfiguration("save_planner_diagnostics").perform(context)
-    gene_bounds_file = LaunchConfiguration("mempbga_gene_bounds_file").perform(context)
-    retime_apf = LaunchConfiguration("retime_validated_apf_path").perform(context)
-    retiming_budget = LaunchConfiguration("apf_retiming_budget_s").perform(context)
-    rrt_seed = LaunchConfiguration("rrt_seed").perform(context)
     shared_args = [
-        f"rrt_seed:={rrt_seed}",
         f"planning_time:={planning_time}",
         f"repeats:={repeats}",
         f"save_planner_diagnostics:={save_planner_diagnostics}",
-        f"retime_validated_apf_path:={retime_apf}",
-        f"apf_retiming_budget_s:={retiming_budget}",
     ]
     if results_folder:
         shared_args.append(f"results_folder:={results_folder}")
+
+    legacy_args = []
+    for name in ("rrt_seed", "retime_validated_apf_path", "apf_retiming_budget_s"):
+        value = LaunchConfiguration(name).perform(context)
+        if value:
+            legacy_args.append(f"{name}:={value}")
+    gene_bounds_file = LaunchConfiguration("mempbga_gene_bounds_file").perform(context)
     if gene_bounds_file and gene_bounds_file != "none":
         gene_bounds_file = str(Path(gene_bounds_file).expanduser().absolute())
-    shared_args.append(f"mempbga_gene_bounds_file:={gene_bounds_file or 'none'}")
+    if gene_bounds_file:
+        legacy_args.append(f"mempbga_gene_bounds_file:={gene_bounds_file}")
 
     remaining = len(jobs)
     failures = []
@@ -114,14 +132,18 @@ def _launch_jobs(context):
     for index, job in enumerate(jobs, start=1):
         domain = base_domain + index - 1
         label = f"Job {index} (ROS domain {domain})"
+        planner_file = job.get("planner_config_file")
+        planner_args = [f"planner_config_file:={planner_file}"] if planner_file else legacy_args
+        planner_source = planner_file or "the packaged planner configuration"
         actions.extend([
-            LogInfo(msg=f"Starting {label}"),
+            LogInfo(msg=f"Starting {label} with {planner_source}"),
             ExecuteProcess(
                 cmd=[
                     ros2, "launch", "--noninteractive", "trajsim2d_ros",
                     "trajsim2d_moveit_benchmark.launch.py",
                     f"benchmark_job:={json.dumps(job)}",
                     *shared_args,
+                    *planner_args,
                 ],
                 name=f"benchmark_job_{index}_domain_{domain}",
                 additional_env={"ROS_DOMAIN_ID": str(domain)},
@@ -134,19 +156,14 @@ def _launch_jobs(context):
 
 
 def generate_launch_description():
-    package_dir = Path(__file__).resolve().parents[1]
-    genes_file = package_dir / "config" / "genes.yaml"
-    if not genes_file.is_file():
-        genes_file = package_dir.parent / "example_environments" / "genes.yaml"
-
     return LaunchDescription([
         DeclareLaunchArgument("config", description="YAML file containing benchmark jobs"),
         DeclareLaunchArgument("base_domain_id", default_value="1"),
         DeclareLaunchArgument("results_folder", default_value=""),
         DeclareLaunchArgument("save_planner_diagnostics", default_value="true"),
-        DeclareLaunchArgument("mempbga_gene_bounds_file", default_value=str(genes_file)),
-        DeclareLaunchArgument("rrt_seed", default_value="-1", description="RRT seed, or -1 for wall-clock seeding"),
-        DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
-        DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
+        DeclareLaunchArgument("mempbga_gene_bounds_file", default_value=""),
+        DeclareLaunchArgument("rrt_seed", default_value="", description="RRT seed, or -1 for wall-clock seeding"),
+        DeclareLaunchArgument("retime_validated_apf_path", default_value=""),
+        DeclareLaunchArgument("apf_retiming_budget_s", default_value=""),
         OpaqueFunction(function=_launch_jobs),
     ])

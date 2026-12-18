@@ -1,4 +1,5 @@
 # Job order maps to ROS domains 1–12 with the default base_domain_id.
+# Point each job at a copy of the planner YAML to tune its domain separately.
 planning_time: 1200.0
 repeats: 1
 
@@ -14,12 +15,14 @@ jobs:
       - 7/world.canvas
       - 8/world.canvas
       - 9/world.canvas
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       ompl: [RRTConnectkConfigDefault]
 
   # Domains 2–12 cover all 66 adhesion-safe IDs, including AS_APF.
   # Domain 2
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_APF
@@ -31,6 +34,7 @@ jobs:
 
   # # Domain 3
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_TRAN
@@ -42,6 +46,7 @@ jobs:
 
   # Domain 4
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_BESTP_LUCK
@@ -53,6 +58,7 @@ jobs:
 
   # Domain 5
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_GOLD
@@ -64,6 +70,7 @@ jobs:
 
   # Domain 6
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_BESTP_TRAN_GOLD
@@ -75,6 +82,7 @@ jobs:
 
   # Domain 7
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_TRAN_LUCK_GOLD
@@ -86,6 +94,7 @@ jobs:
 
   # Domain 8
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_BESTP_LAZY
@@ -97,6 +106,7 @@ jobs:
 
   # Domain 9
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_LUCK_LAZY
@@ -108,6 +118,7 @@ jobs:
 
   # Domain 10
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY
@@ -119,6 +130,7 @@ jobs:
 
   # Domain 11
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_TRAN_GOLD_LAZY
@@ -130,6 +142,7 @@ jobs:
 
   # Domain 12
   - environments: *all_environments
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
     planners:
       adhesion_safe:
         - AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY

@@ -54,7 +54,7 @@ install(PROGRAMS
 install(DIRECTORY launch
   DESTINATION share/${PROJECT_NAME}
 )
-install(FILES ../example_environments/genes.yaml
+install(FILES config/motion_planners.yaml ../example_environments/genes.yaml
   DESTINATION share/${PROJECT_NAME}/config
 )
 

@@ -1,0 +1,51 @@
+# Job order maps to ROS domains 1–9 with the default base_domain_id.
+# Point each job at a copy of the planner YAML to tune its domain separately.
+planning_time: 1800.0
+repeats: 9
+
+jobs:
+  - environments: [1/world.canvas] #,4/world.canvas,7/world.canvas]
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      #adhesion_safe: [AS_RRT_CONNECT] #[AS_APF, AS_RRT_CONNECT]
+      ompl: [RRTConnectkConfigDefault]
+  - environments: [2/world.canvas] # [5/world.canvas,8/world.canvas]
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      #adhesion_safe: [AS_RRT_CONNECT] #[AS_APF, AS_RRT_CONNECT]
+      ompl: [RRTConnectkConfigDefault]
+  - environments: [3/world.canvas] #[6/world.canvas,9/world.canvas] #
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      #adhesion_safe: [AS_RRT_CONNECT] #[AS_APF, AS_RRT_CONNECT]
+      ompl: [RRTConnectkConfigDefault]
+  - environments: [4/world.canvas]
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      #adhesion_safe: [AS_RRT_CONNECT] #[AS_APF, AS_RRT_CONNECT]
+      ompl: [RRTConnectkConfigDefault]
+  - environments: [5/world.canvas]
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      #adhesion_safe: [AS_RRT_CONNECT] #[AS_APF, AS_RRT_CONNECT]
+      ompl: [RRTConnectkConfigDefault]
+  - environments: [6/world.canvas]
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      #adhesion_safe: [AS_RRT_CONNECT] #[AS_APF, AS_RRT_CONNECT]
+      ompl: [RRTConnectkConfigDefault]
+  - environments: [7/world.canvas]
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      #adhesion_safe: [AS_RRT_CONNECT] #[AS_APF, AS_RRT_CONNECT]
+      ompl: [RRTConnectkConfigDefault]
+  - environments: [8/world.canvas]
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      #adhesion_safe: [AS_RRT_CONNECT] #[AS_APF, AS_RRT_CONNECT]
+      ompl: [RRTConnectkConfigDefault]
+  - environments: [9/world.canvas]
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      #adhesion_safe: [AS_RRT_CONNECT] #[AS_APF, AS_RRT_CONNECT]
+      ompl: [RRTConnectkConfigDefault]

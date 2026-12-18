@@ -26,16 +26,12 @@ def _on_auto_exit(event, context):
 
 def generate_launch_description():
     package_dir = Path(get_package_share_directory("trajsim2d_ros"))
-    launch_dir = Path(__file__).resolve().parents[1]
-    genes_file = launch_dir / "config" / "genes.yaml"
-    if not genes_file.is_file():
-        genes_file = launch_dir.parent / "example_environments" / "genes.yaml"
-
     moveit_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             str(package_dir / "launch" / "trajsim2d_moveit.launch.py")
         ),
         launch_arguments={
+            "planner_config_file": LaunchConfiguration("planner_config_file"),
             "rrt_seed": LaunchConfiguration("rrt_seed"),
             "save_planner_diagnostics": LaunchConfiguration("save_planner_diagnostics"),
             "mempbga_gene_bounds_file": LaunchConfiguration("mempbga_gene_bounds_file"),
@@ -69,10 +65,12 @@ def generate_launch_description():
         DeclareLaunchArgument("repeats", default_value="10"),
         DeclareLaunchArgument("results_folder", default_value="/home/ewalker/Downloads/moveit/results/"),
         DeclareLaunchArgument("save_planner_diagnostics", default_value="true"),
-        DeclareLaunchArgument("mempbga_gene_bounds_file", default_value=str(genes_file)),
-        DeclareLaunchArgument("rrt_seed", default_value="-1", description="RRT seed, or -1 for wall-clock seeding"),
-        DeclareLaunchArgument("retime_validated_apf_path", default_value="true"),
-        DeclareLaunchArgument("apf_retiming_budget_s", default_value="2.5"),
+        DeclareLaunchArgument("planner_config_file", default_value="",
+                              description="Complete MoveIt planner YAML for this domain"),
+        DeclareLaunchArgument("mempbga_gene_bounds_file", default_value=""),
+        DeclareLaunchArgument("rrt_seed", default_value="", description="RRT seed, or -1 for wall-clock seeding"),
+        DeclareLaunchArgument("retime_validated_apf_path", default_value=""),
+        DeclareLaunchArgument("apf_retiming_budget_s", default_value=""),
         shutdown_on_auto_exit,
         moveit_launch,
         auto_node,

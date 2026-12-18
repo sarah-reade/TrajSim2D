@@ -1,6 +1,7 @@
 # Starting search ranges for the TrajSim2D MoveIt defaults.
-# The MoveIt launches load this file by default. Omit both bounds to keep a
-# gene at its baseline value. Active genes default to 8 bits.
+# Legacy mempbga_gene_bounds_file format for runs using the packaged planner
+# configuration. Omit both bounds to keep a gene at its baseline value.
+# Active genes default to 8 bits.
 AS_APF_MEMPBGA:
   mempbga_step_size_min: 0.001
   mempbga_step_size_max: 0.1

@@ -1,0 +1,20 @@
+# Job order maps to ROS domains 1–12 with the default base_domain_id.
+# Point each job at a copy of the planner YAML to tune its domain separately.
+planning_time: 500.0
+repeats: 1
+
+jobs:
+  # Domain 1: OMPL and APF baselines.
+  - environments: &all_environments
+      - 1/world.canvas
+      - 2/world.canvas
+      - 3/world.canvas
+      - 4/world.canvas
+      - 5/world.canvas
+      - 6/world.canvas
+      - 7/world.canvas
+      - 8/world.canvas
+      - 9/world.canvas
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      adhesion_safe: [AS_APF] #[AS_APF_MEMPBGA,AS_RRT_CONNECT_TRAN_MEMPBGA,AS_RRT_CONNECT_LUCK_MEMPBGA] #[AS_RRT_CONNECT_MEMPBGA,AS_RRT_CONNECT_BESTP_MEMPBGA,AS_RRT_CONNECT_GOLD_MEMPBGA,AS_RRT_CONNECT_LUCK_MEMPBGA,AS_RRT_CONNECT_LAZY_MEMPBGA,AS_RRT_CONNECT_TRAN_MEMPBGA,AS_APF_MEMPBGA]

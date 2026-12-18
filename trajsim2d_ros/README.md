@@ -60,9 +60,11 @@ planning_time: 30.0
 repeats: 3
 jobs:
   - environments: [1/world.canvas, 2/world.canvas]
+    planner_config_file: planner_configs/rrt-connect.yaml
     planners:
       ompl: [RRTConnectkConfigDefault]
   - environments: [1/world.canvas, 2/world.canvas, 3/world.canvas, 4/world.canvas]
+    planner_config_file: planner_configs/apf.yaml
     planners:
       adhesion_safe: [AS_APF]
 ```
@@ -80,11 +82,28 @@ file's directory. Each environment and planner pair gets three requests,
 each with a 30-second planning time limit. Each attempt has its own directory
 under the existing environment and planner results folders.
 
-APF retiming defaults to enabled. Pass `retime_validated_apf_path:=false`
-to the parallel benchmark, single benchmark, or interactive MoveIt launch
-to compare the original APF timing.
-Use `apf_retiming_budget_s:=2.5` to set the retiming budget in seconds. The
-budget defaults to 2.5 seconds and is capped by the planning request's remaining time.
+Copy the complete [motion_planners.yaml](config/motion_planners.yaml) for each
+set of parameters you want to run. Set `planner_config_file` on each job to an
+absolute path or a path relative to the benchmark YAML. Omit the field to use
+the packaged file. The launcher validates every selected file before starting
+the jobs. The single-benchmark and interactive MoveIt launches also accept
+`planner_config_file:=/absolute/path/to/motion_planners.yaml`.
+
+Each custom file must include every packaged pipeline, planner ID, and required
+setting. Edit `ompl.planner_configs.RRTConnectkConfigDefault` for OMPL RRT
+Connect, or the exact ID under `adhesion_safe.planner_configs` for an
+adhesion-safe method. YAML anchors in the packaged file share settings among
+variants. Edit an anchored setting to change its inheriting variants or
+override it under a single planner ID. The path used for each attempt is
+recorded in `moveit_performance.yaml`.
+
+Set `adhesion_safe.rrt_seed` to `-1` for wall-clock seeding or an unsigned
+32-bit integer for a fixed seed. APF path retiming defaults to enabled.
+Use `adhesion_safe.retime_validated_apf_path` and
+`adhesion_safe.apf_retiming_budget_s` to control it. The budget is in seconds
+and is capped by the planning request's remaining time. The legacy
+`rrt_seed`, `retime_validated_apf_path`, and `apf_retiming_budget_s` launch
+arguments apply to jobs that use the packaged file.
 
 ### Adhesion-safe planner diagnostics
 
@@ -125,11 +144,12 @@ result folder.
 Goal, attempt, generation, subpopulation, candidate, and node indices are
 zero-based.
 
-All three MoveIt launches load the bundled [genes.yaml](../example_environments/genes.yaml)
-by default. Set `mempbga_gene_bounds_file:=/absolute/path/to/genes.yaml` to
-use different bounds, or set `mempbga_gene_bounds_file:=none` to keep every gene
-at its baseline value. An empty file has the same effect. The file maps exact
-`_MEMPBGA` planner IDs to MoveIt gene bounds.
+Set MemPBGA tuning and gene bounds under exact `_MEMPBGA` planner IDs in
+`adhesion_safe.planner_configs`. For runs that use the packaged file, the
+legacy `mempbga_gene_bounds_file:=/absolute/path/to/genes.yaml` argument
+replaces the bundled bounds using the format in [genes.yaml](../example_environments/genes.yaml).
+Set the argument to `none` or point it at an empty file to keep every gene
+at its baseline value. The following example shows the legacy file format.
 
 ```yaml
 AS_APF_MEMPBGA:

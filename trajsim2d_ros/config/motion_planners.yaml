@@ -1,0 +1,359 @@
+# Complete TrajSim2D planner configuration. Copy this file to tune a benchmark domain.
+# MoveIt parameter types matter. Keep decimal points on floating-point settings.
+
+ompl:
+  planning_plugin: ompl_interface/OMPLPlanner
+  request_adapters: &default_adapters >-
+    default_planner_request_adapters/AddTimeOptimalParameterization
+    default_planner_request_adapters/ResolveConstraintFrames
+    default_planner_request_adapters/FixWorkspaceBounds
+    default_planner_request_adapters/FixStartStateBounds
+    default_planner_request_adapters/FixStartStateCollision
+    default_planner_request_adapters/FixStartStatePathConstraints
+  start_state_max_bounds_error: &default_bounds_error 0.1
+  planner_configs:
+    SBLkConfigDefault:
+      type: geometric::SBL
+      range: 0.0
+    ESTkConfigDefault:
+      type: geometric::EST
+      range: 0.0
+    LBKPIECEkConfigDefault:
+      type: geometric::LBKPIECE
+      range: 0.0
+    BKPIECEkConfigDefault:
+      type: geometric::BKPIECE
+      range: 0.0
+    KPIECEkConfigDefault:
+      type: geometric::KPIECE
+      range: 0.0
+    RRTkConfigDefault:
+      type: geometric::RRT
+      range: 0.0
+    RRTConnectkConfigDefault:
+      type: geometric::RRTConnect
+      range: 0.0
+    RRTstarkConfigDefault:
+      type: geometric::RRTstar
+      range: 0.0
+    TRRTkConfigDefault:
+      type: geometric::TRRT
+      range: 0.0
+    PRMkConfigDefault:
+      type: geometric::PRM
+      range: 0.0
+    PRMstarkConfigDefault:
+      type: geometric::PRMstar
+      range: 0.0
+    FMTkConfigDefault:
+      type: geometric::FMT
+      range: 0.0
+    BFMTkConfigDefault:
+      type: geometric::BFMT
+      range: 0.0
+    PDSTkConfigDefault:
+      type: geometric::PDST
+      range: 0.0
+    STRIDEkConfigDefault:
+      type: geometric::STRIDE
+      range: 0.0
+    BiTRRTkConfigDefault:
+      type: geometric::BiTRRT
+      range: 0.0
+    LBTRRTkConfigDefault:
+      type: geometric::LBTRRT
+      range: 0.0
+    BiESTkConfigDefault:
+      type: geometric::BiEST
+      range: 0.0
+    ProjESTkConfigDefault:
+      type: geometric::ProjEST
+      range: 0.0
+    LazyPRMkConfigDefault:
+      type: geometric::LazyPRM
+      range: 0.0
+    SPARSkConfigDefault:
+      type: geometric::SPARS
+      range: 0.0
+    SPARStwokConfigDefault:
+      type: geometric::SPARStwo
+      range: 0.0
+    AnytimePathShortening:
+      type: geometric::AnytimePathShortening
+      range: 0.0
+
+pilz_industrial_motion_planner:
+  planning_plugin: pilz_industrial_motion_planner
+  request_adapters: *default_adapters
+  start_state_max_bounds_error: *default_bounds_error
+  planner_configs:
+    PTP:
+      type: pilz_industrial_motion_planner/CommandPlanner
+    LIN:
+      type: pilz_industrial_motion_planner/CommandPlanner
+    CIRC:
+      type: pilz_industrial_motion_planner/CommandPlanner
+
+chomp:
+  planning_plugin: chomp_interface/CHOMPPlanner
+  request_adapters: *default_adapters
+  start_state_max_bounds_error: *default_bounds_error
+  planner_configs:
+    chomp:
+      type: chomp_interface/CHOMPPlanner
+
+stomp:
+  planning_plugin: stomp_moveit/StompPlanner
+  request_adapters: *default_adapters
+  start_state_max_bounds_error: *default_bounds_error
+  planner_configs:
+    stomp:
+      type: stomp_moveit/StompPlanner
+
+trajopt:
+  planning_plugin: trajopt_interface/TrajOptPlanner
+  request_adapters: *default_adapters
+  start_state_max_bounds_error: *default_bounds_error
+  planner_configs:
+    trajopt:
+      type: trajopt_interface/TrajOptPlanner
+
+moveit_plugin_template:
+  planning_plugin: moveit_plugin_template/TemplatePlanner
+  request_adapters: *default_adapters
+  start_state_max_bounds_error: *default_bounds_error
+  planner_configs:
+    DirectLinePlanner:
+      num_steps: 100
+    WavyLinePlanner:
+      num_steps: 100
+      amplitude: 1.0
+      frequency: 1.0
+
+adhesion_safe:
+  planning_plugin: adhesion_safe_moveit_plugin/AdhesionPlannerManager
+  request_adapters: >-
+    default_planner_request_adapters/ResolveConstraintFrames
+    default_planner_request_adapters/FixWorkspaceBounds
+    default_planner_request_adapters/FixStartStateBounds
+    default_planner_request_adapters/FixStartStateCollision
+    default_planner_request_adapters/FixStartStatePathConstraints
+  # Shared adhesion-safe tuning. Set rrt_seed to -1 for wall-clock seeding.
+  dynamic_step_size: 0.05
+  maximum_edge_duration: 5.0
+  initial_horizon: 8
+  position_tolerance: 0.0001
+  minimum_clearance: 0.0
+  minimum_adhesion: 0.1
+  obstacle_influence: 0.119
+  joint_limit_influence: 0.24
+  adhesion_influence: 5.624
+  repulsive_gain: 0.844
+  goal_power: 2.0255
+  potential_cap: 10.25
+  default_acceleration: 1.0
+  jerk_limit: 8.0
+  use_mpc_steering: true
+  rrt_seed: -1
+  retime_validated_apf_path: true
+  apf_retiming_budget_s: 2.5
+  planner_configs:
+    AS_APF:
+      max_iterations: 100000
+      step_size: 0.0914
+      attractive_gain: 0.9286
+
+    AS_RRT_CONNECT: &rrt_connect
+      max_iterations: 1000000
+      step_size: 0.2
+      position_neighbours: 12
+      velocity_neighbours: 6
+    AS_RRT_CONNECT_BESTP: &bestp_rrt
+      <<: *rrt_connect
+      acceleration_neighbours: 4
+    AS_RRT_CONNECT_TRAN: &tran_rrt
+      <<: *rrt_connect
+      temperature: 0.08
+      temperature_factor: 1.6
+      transition_normalisation: 0.8
+    AS_RRT_CONNECT_BESTP_TRAN:
+      <<: [*bestp_rrt, *tran_rrt]
+    AS_RRT_CONNECT_LUCK: &luck_rrt
+      <<: *rrt_connect
+    AS_RRT_CONNECT_BESTP_LUCK:
+      <<: [*bestp_rrt, *luck_rrt]
+    AS_RRT_CONNECT_TRAN_LUCK:
+      <<: [*tran_rrt, *luck_rrt]
+    AS_RRT_CONNECT_BESTP_TRAN_LUCK:
+      <<: [*bestp_rrt, *tran_rrt, *luck_rrt]
+    AS_RRT_CONNECT_GOLD: &gold_rrt
+      <<: *rrt_connect
+      golden_resets: 2
+    AS_RRT_CONNECT_BESTP_GOLD:
+      <<: [*bestp_rrt, *gold_rrt]
+    AS_RRT_CONNECT_TRAN_GOLD:
+      <<: [*tran_rrt, *gold_rrt]
+    AS_RRT_CONNECT_BESTP_TRAN_GOLD:
+      <<: [*bestp_rrt, *tran_rrt, *gold_rrt]
+    AS_RRT_CONNECT_LUCK_GOLD:
+      <<: [*luck_rrt, *gold_rrt]
+    AS_RRT_CONNECT_BESTP_LUCK_GOLD:
+      <<: [*bestp_rrt, *luck_rrt, *gold_rrt]
+    AS_RRT_CONNECT_TRAN_LUCK_GOLD:
+      <<: [*tran_rrt, *luck_rrt, *gold_rrt]
+    AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD:
+      <<: [*bestp_rrt, *tran_rrt, *luck_rrt, *gold_rrt]
+    AS_RRT_CONNECT_LAZY: &lazy_rrt
+      <<: *rrt_connect
+      lazy_dynamic_step_size: 0.2
+    AS_RRT_CONNECT_BESTP_LAZY:
+      <<: [*bestp_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_TRAN_LAZY:
+      <<: [*tran_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_BESTP_TRAN_LAZY:
+      <<: [*bestp_rrt, *tran_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_LUCK_LAZY:
+      <<: [*luck_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_BESTP_LUCK_LAZY:
+      <<: [*bestp_rrt, *luck_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_TRAN_LUCK_LAZY:
+      <<: [*tran_rrt, *luck_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY:
+      <<: [*bestp_rrt, *tran_rrt, *luck_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_GOLD_LAZY:
+      <<: [*gold_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_BESTP_GOLD_LAZY:
+      <<: [*bestp_rrt, *gold_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_TRAN_GOLD_LAZY:
+      <<: [*tran_rrt, *gold_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_BESTP_TRAN_GOLD_LAZY:
+      <<: [*bestp_rrt, *tran_rrt, *gold_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_LUCK_GOLD_LAZY:
+      <<: [*luck_rrt, *gold_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY:
+      <<: [*bestp_rrt, *luck_rrt, *gold_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_TRAN_LUCK_GOLD_LAZY:
+      <<: [*tran_rrt, *luck_rrt, *gold_rrt, *lazy_rrt]
+    AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_LAZY:
+      <<: [*bestp_rrt, *tran_rrt, *luck_rrt, *gold_rrt, *lazy_rrt]
+
+    # Gene bounds are optional. Omitted bounds leave the gene at its baseline value.
+    AS_APF_MEMPBGA:
+      <<: &mempbga
+        mempbga_subpopulations: 4
+        mempbga_population_size: 8
+        mempbga_parents: 2
+        mempbga_children: 2
+        mempbga_mutation_rate: 0.1
+        mempbga_inner_iterations: 1
+        mempbga_outer_iterations: 5
+        mempbga_budget_fraction: 0.65
+      mempbga_step_size_min: 0.001
+      mempbga_step_size_max: 0.1
+      mempbga_n_min: 1.5
+      mempbga_n_max: 2.5
+      mempbga_k_att_min: 0.8
+      mempbga_k_att_max: 1.2
+      mempbga_k_rep_min: 0.8
+      mempbga_k_rep_max: 1.2
+      mempbga_joint_field_of_influence_min: 0.24
+      mempbga_joint_field_of_influence_max: 0.36
+      mempbga_obstacle_field_of_influence_min: 0.08
+      mempbga_obstacle_field_of_influence_max: 0.12
+      mempbga_adhesion_field_of_influence_min: 4.0
+      mempbga_adhesion_field_of_influence_max: 6.0
+
+    AS_RRT_CONNECT_MEMPBGA: &rrt
+      <<: *mempbga
+      mempbga_step_size_min: 0.02
+      mempbga_step_size_max: 2.0
+      mempbga_starting_N_min: 8
+      mempbga_starting_N_max: 10
+
+    AS_RRT_CONNECT_BESTP_MEMPBGA: &bestp
+      <<: *rrt
+      mempbga_n_closest_acceleration_min: 2
+      mempbga_n_closest_acceleration_max: 6
+      mempbga_n_closest_acceleration_bits: 3
+
+    AS_RRT_CONNECT_TRAN_MEMPBGA: &tran
+      <<: *rrt
+      mempbga_transition_parameter_K_min: 0.8
+      mempbga_transition_parameter_K_max: 1.2
+      mempbga_transition_parameter_T_min: 0.08
+      mempbga_transition_parameter_T_max: 0.12
+      mempbga_transition_parameter_alpha_min: 1.6
+      mempbga_transition_parameter_alpha_max: 2.4
+      mempbga_transition_repulsion_limit_min: 8.0
+      mempbga_transition_repulsion_limit_max: 12.0
+      mempbga_n_min: 1.5
+      mempbga_n_max: 2.5
+      mempbga_k_rep_min: 0.8
+      mempbga_k_rep_max: 1.2
+      mempbga_joint_field_of_influence_min: 0.24
+      mempbga_joint_field_of_influence_max: 0.36
+      mempbga_obstacle_field_of_influence_min: 0.08
+      mempbga_obstacle_field_of_influence_max: 0.12
+      mempbga_adhesion_field_of_influence_min: 2.0
+      mempbga_adhesion_field_of_influence_max: 10.0
+    AS_RRT_CONNECT_BESTP_TRAN_MEMPBGA: &bestp_tran
+      <<: [*bestp, *tran]
+
+    AS_RRT_CONNECT_LUCK_MEMPBGA: &luck
+      <<: *rrt
+      mempbga_lucky_step_size_min: 0.8
+      mempbga_lucky_step_size_max: 1.2
+    AS_RRT_CONNECT_BESTP_LUCK_MEMPBGA: &bestp_luck
+      <<: [*bestp, *luck]
+    AS_RRT_CONNECT_TRAN_LUCK_MEMPBGA:
+      <<: [*tran, *luck]
+    AS_RRT_CONNECT_BESTP_TRAN_LUCK_MEMPBGA: &bestp_tran_luck
+      <<: [*bestp, *tran, *luck]
+
+    AS_RRT_CONNECT_GOLD_MEMPBGA: &gold
+      <<: *rrt
+      mempbga_max_golden_attempts_min: 1
+      mempbga_max_golden_attempts_max: 3
+      mempbga_max_golden_attempts_bits: 2
+    AS_RRT_CONNECT_BESTP_GOLD_MEMPBGA: &bestp_gold
+      <<: [*bestp, *gold]
+    AS_RRT_CONNECT_TRAN_GOLD_MEMPBGA:
+      <<: [*tran, *gold]
+    AS_RRT_CONNECT_BESTP_TRAN_GOLD_MEMPBGA: &bestp_tran_gold
+      <<: [*bestp, *tran, *gold]
+    AS_RRT_CONNECT_LUCK_GOLD_MEMPBGA:
+      <<: [*luck, *gold]
+    AS_RRT_CONNECT_BESTP_LUCK_GOLD_MEMPBGA: &bestp_luck_gold
+      <<: [*bestp, *luck, *gold]
+    AS_RRT_CONNECT_TRAN_LUCK_GOLD_MEMPBGA:
+      <<: [*tran, *luck, *gold]
+    AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_MEMPBGA: &bestp_tran_luck_gold
+      <<: [*bestp, *tran, *luck, *gold]
+
+    # Use a shorter initial horizon range for LAZY on the coarser integration grid.
+    AS_RRT_CONNECT_LAZY_MEMPBGA: &lazy
+      <<: *rrt
+      mempbga_starting_N_min: 3
+      mempbga_starting_N_max: 5
+    AS_RRT_CONNECT_BESTP_LAZY_MEMPBGA: *bestp
+    AS_RRT_CONNECT_TRAN_LAZY_MEMPBGA:
+      <<: [*lazy, *tran]
+    AS_RRT_CONNECT_BESTP_TRAN_LAZY_MEMPBGA: *bestp_tran
+    AS_RRT_CONNECT_LUCK_LAZY_MEMPBGA:
+      <<: [*lazy, *luck]
+    AS_RRT_CONNECT_BESTP_LUCK_LAZY_MEMPBGA: *bestp_luck
+    AS_RRT_CONNECT_TRAN_LUCK_LAZY_MEMPBGA:
+      <<: [*lazy, *tran, *luck]
+    AS_RRT_CONNECT_BESTP_TRAN_LUCK_LAZY_MEMPBGA: *bestp_tran_luck
+    AS_RRT_CONNECT_GOLD_LAZY_MEMPBGA:
+      <<: [*lazy, *gold]
+    AS_RRT_CONNECT_BESTP_GOLD_LAZY_MEMPBGA: *bestp_gold
+    AS_RRT_CONNECT_TRAN_GOLD_LAZY_MEMPBGA:
+      <<: [*lazy, *tran, *gold]
+    AS_RRT_CONNECT_BESTP_TRAN_GOLD_LAZY_MEMPBGA: *bestp_tran_gold
+    AS_RRT_CONNECT_LUCK_GOLD_LAZY_MEMPBGA:
+      <<: [*lazy, *luck, *gold]
+    AS_RRT_CONNECT_BESTP_LUCK_GOLD_LAZY_MEMPBGA: *bestp_luck_gold
+    AS_RRT_CONNECT_TRAN_LUCK_GOLD_LAZY_MEMPBGA:
+      <<: [*lazy, *tran, *luck, *gold]
+    AS_RRT_CONNECT_BESTP_TRAN_LUCK_GOLD_LAZY_MEMPBGA: *bestp_tran_luck_gold

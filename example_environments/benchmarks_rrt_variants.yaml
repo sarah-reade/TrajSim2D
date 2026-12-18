@@ -1,0 +1,26 @@
+# Job order maps to ROS domains 1–5 with the default base_domain_id.
+# Point each job at a copy of the planner YAML to tune its domain separately.
+planning_time: 900.0
+repeats: 1
+
+jobs:
+  - environments: &shared_environment [1/world.canvas]
+  #   planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+  #   planners:
+  #     adhesion_safe: [AS_RRT_CONNECT_BESTP]
+  # - environments: *shared_environment
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      adhesion_safe: [AS_RRT_CONNECT_TRAN]
+  - environments: *shared_environment
+    planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+    planners:
+      adhesion_safe: [AS_RRT_CONNECT_LUCK]
+  # - environments: *shared_environment
+  #   planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+  #   planners:
+  #     adhesion_safe: [AS_RRT_CONNECT_GOLD]
+  # - environments: *shared_environment
+  #   planner_config_file: ../trajsim2d_ros/config/motion_planners.yaml
+  #   planners:
+  #     adhesion_safe: [AS_RRT_CONNECT_LAZY]
