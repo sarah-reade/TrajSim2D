@@ -80,6 +80,12 @@ def _load_config(path):
         resolved_job = {"environments": environments, "planners": planners}
         if planner_file:
             resolved_job["planner_config_file"] = planner_file
+        for field in ("max_velocity_scaling_factor", "max_acceleration_scaling_factor"):
+            if field in job:
+                factor = job[field]
+                if type(factor) not in (int, float) or not 0 < factor <= 1:
+                    raise ValueError(f"{path}: job {index} {field} must be a number in (0, 1]")
+                resolved_job[field] = float(factor)
         resolved_jobs.append(resolved_job)
 
     return float(planning_time), repeats, resolved_jobs

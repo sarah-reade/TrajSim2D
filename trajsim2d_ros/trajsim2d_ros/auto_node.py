@@ -35,15 +35,17 @@ class MoveitClient(Node):
         self.declare_parameter("goal_tolerance", 0.01)
         self.declare_parameter("group_name", "manipulator")
         
-        job = self.get_parameter("benchmark_job").value
-        if job:
-            job = json.loads(job)
+        job_json = self.get_parameter("benchmark_job").value
+        job = json.loads(job_json) if job_json else {}
+        if job_json:
             self.environments = job["environments"]
             self.planners = job["planners"]
         else:
             self.environments = self.ENVIRONMENTS
             self.planners = self.PLANNERS
 
+        self.max_velocity_scaling_factor = float(job.get("max_velocity_scaling_factor", 1.0))
+        self.max_acceleration_scaling_factor = float(job.get("max_acceleration_scaling_factor", 1.0))
         self.repeats = self.get_parameter("repeats").value
 
         self.results_folder = self.get_parameter("results_folder").value
@@ -172,6 +174,8 @@ class MoveitClient(Node):
         request.planner_id = planner
         request.num_planning_attempts = self.num_planning_attempts
         request.allowed_planning_time = self.planning_time
+        request.max_velocity_scaling_factor = self.max_velocity_scaling_factor
+        request.max_acceleration_scaling_factor = self.max_acceleration_scaling_factor
         return request
                 
     def generate_folder(self, environment: str, planner_id: str) -> str:

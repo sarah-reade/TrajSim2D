@@ -82,6 +82,12 @@ file's directory. Each environment and planner pair gets three requests,
 each with a 30-second planning time limit. Each attempt has its own directory
 under the existing environment and planner results folders.
 
+Set `max_velocity_scaling_factor` and `max_acceleration_scaling_factor` on a
+job to scale each robot's configured joint limits for that job's MoveIt
+requests. Each field accepts a number in `(0, 1]` and defaults to `1.0`.
+Use a separate job when an environment or planner needs different factors.
+The request factors are recorded in `moveit_performance.yaml`.
+
 Copy the complete [motion_planners.yaml](config/motion_planners.yaml) for each
 set of parameters you want to run. Set `planner_config_file` on each job to an
 absolute path or a path relative to the benchmark YAML. Omit the field to use

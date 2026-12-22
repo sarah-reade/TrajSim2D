@@ -1157,8 +1157,9 @@ class TrajSim2DNode(Node):
             # motion_plan_request.path_constraints = path_constraints
             # trajectory_constraints = TrajectoryConstraints()
             # motion_plan_request.trajectory_constraints = trajectory_constraints
-            motion_plan_request.max_velocity_scaling_factor = 1.0
-            motion_plan_request.max_acceleration_scaling_factor = 1.0
+            for field in ("max_velocity_scaling_factor", "max_acceleration_scaling_factor"):
+                factor = getattr(request.request, field)
+                setattr(motion_plan_request, field, factor if 0.0 < factor <= 1.0 else 1.0)
             # motion_plan_request.workspace_parameters = WorkspaceParameters # from moveit_msgs.msg import WorkspaceParameters
             
             # set planner inputs
@@ -1596,6 +1597,8 @@ class TrajSim2DNode(Node):
                 "group_name": moveit_planner.group_name,
                 "allowed_planning_time": moveit_planner.allowed_planning_time,
                 "num_planning_attempts": moveit_planner.num_planning_attempts,
+                "max_velocity_scaling_factor": moveit_planner.max_velocity_scaling_factor,
+                "max_acceleration_scaling_factor": moveit_planner.max_acceleration_scaling_factor,
                 "goal_constraints": [
                     message_to_ordereddict(constraint)
                     for constraint in moveit_planner.goal_constraints
