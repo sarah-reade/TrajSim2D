@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrajSim2D · Parallel benchmark</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:#192d44;font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1560px;margin:auto;padding:3vw}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:26px;letter-spacing:-.7px;margin:4px 0}
+small,th{font-size:11px;font-weight:700;color:#526782;letter-spacing:1px;text-transform:uppercase}
+a{color:#1558a9;text-underline-offset:3px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:24px 0}
+article,section{background:white;border:1px solid #dbe3ed;border-radius:12px;overflow:auto}
+article{padding:16px}
+strong{display:block;font-size:26px}
+table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap}
+td,th{padding:11px 10px;border-bottom:1px solid #e3eaf2}
+th{background:#f9fbfd}
+td:nth-child(5){white-space:normal;overflow-wrap:anywhere;min-width:175px;max-width:350px}
+tr:last-child td{border:0}
+span{font-size:12px;padding:4px 10px;border-radius:20px;background:#e8edf3;font-weight:600}
+.Running{color:#1059b0;background:#e7f1ff}
+.Finished{color:#076355;background:#dff7ee}
+.Failed,.Stopped{color:#a13125;background:#ffece8}
+progress{display:block;width:100px;height:7px;accent-color:#138571}
+footer{margin-top:16px;color:#526782}
+#status{color:#096d61;font-weight:600}
+</style>
+<main>
+<header><div><small>TrajSim2D / MoveIt</small><h1>Parallel benchmark</h1></div>
+<div><div id="status" role="status">Loading…</div><a id="results" target="_blank" rel="noopener" hidden>All results ↗</a> &nbsp; <a id="config" target="_blank">Benchmark YAML ↗</a></div></header>
+<div id="cards"></div>
+<section><table>
+<thead><tr><th>Job / ROS</th><th>State</th><th>Job time</th><th>Environment</th><th>Planner</th><th>Loop</th><th>Attempt time</th><th>Attempts run</th><th>Parameters</th><th>Results</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></section>
+<footer><div id="totals"></div><div>Times in hh:mm:ss · Planner limit applies per attempt</div></footer>
+</main>
+<script>
+"use strict";
+const {benchmark: initial, progress} = /*SNAPSHOT*/null;
+let benchmark = initial;
+const byId = id => document.getElementById(id);
+function duration(start, end) {
+  if (start == null) return "—";
+  const t = Math.max(0, Math.floor((end ?? Date.now()/1000) - start));
+  return [Math.floor(t/3600), Math.floor(t/60)%60, t%60].map(n => String(n).padStart(2,"0")).join(":");
+}
+function render() {
+  const {jobs, repeats, limit, config} = benchmark;
+  byId("config").href = config;
+  let done = 0, active = 0, queued = 0, missed = 0, skipped = 0;
+  jobs.forEach((job, i) => {
+    const p = progress[i] || {};
+    const total = job.environments.length * job.planners.length * repeats;
+    const count = p.done || 0;
+    const running = job.state === "Running" && p.start && !p.end ? 1 : 0;
+    done += count;
+    active += running;
+    missed += p.unsuccessful || 0;
+    if (job.end) skipped += total - count;
+    else queued += total - count - running;
+    let row = byId("rows").rows[i];
+    if (!row) {
+      row = byId("rows").insertRow();
+      for (let n=0; n<10; n++) row.insertCell();
+      row.cells[1].innerHTML = "<span></span>";
+      row.cells[7].innerHTML = "<div></div><progress></progress>";
+      row.cells[8].innerHTML = '<a target="_blank" rel="noopener">YAML ↗</a>';
+    }
+    const c = row.cells;
+    if (p.results) {
+      byId("results").href = p.results_root;
+      byId("results").hidden = false;
+      if (!c[9].firstElementChild) {
+        c[9].innerHTML = '<a target="_blank" rel="noopener">Folder ↗</a>';
+      }
+      c[9].firstElementChild.href = p.results;
+      c[9].firstElementChild.title = decodeURI(p.results);
+    } else {
+      c[9].textContent = "—";
+    }
+    c[0].textContent = "#" + (i+1) + " / " + job.domain;
+    c[1].firstChild.className = job.state;
+    c[1].firstChild.textContent = job.state + (job.code ? " (" + job.code + ")" : "");
+    c[2].textContent = duration(job.start, job.end);
+    c[3].textContent = (p.environment || job.environments[0]).split("/").slice(-2).join("/");
+    c[3].title = job.environments.join("\n");
+    c[4].textContent = p.planner || job.planners[0];
+    c[4].title = job.planners.join("\n");
+    c[5].textContent = (p.loop || 0) + " / " + repeats;
+    c[6].textContent = duration(p.start, p.end ?? job.end);
+    c[7].firstChild.textContent = count + " / " + total;
+    c[7].lastChild.max = total;
+    c[7].lastChild.value = count;
+    c[8].firstChild.href = job.parameters;
+    c[8].firstChild.title = decodeURI(job.parameters);
+  });
+  const count = state => jobs.filter(j => j.state === state).length;
+  const finished = jobs.filter(j => j.end).length;
+  const cards = [["Jobs run",finished+" / "+jobs.length],["In progress",count("Running")],
+    ["Queued",count("Queued")],["Failed / stopped",count("Failed")+count("Stopped")],
+    ["Loops per pairing",repeats],["Max planning time",limit+" s"]];
+  byId("cards").replaceChildren(...cards.map(([label,value]) => {
+    const card = document.createElement("article");
+    card.innerHTML = "<small></small><strong></strong>";
+    card.firstChild.textContent = label;
+    card.lastChild.textContent = value;
+    return card;
+  }));
+  byId("totals").textContent = "Attempts · " + done + " run (" + missed + " unsuccessful) · " +
+    active + " in progress · " + queued + " queued · " + skipped + " uncompleted";
+  const live = finished < jobs.length;
+  byId("status").textContent = live ? "Live · " + new Date().toLocaleTimeString() : "Run ended";
+  return live;
+}
+// Sibling scripts work on file:// without a server or browser file-access flags.
+function load(file, index) {
+  return new Promise((resolve,reject) => {
+    const script = document.createElement("script");
+    script.dataset.index = index;
+    script.src = file + "?v=" + Date.now();
+    script.onload = () => { script.remove(); resolve(); };
+    script.onerror = () => { script.remove(); reject(new Error("Cannot read " + file)); };
+    document.head.append(script);
+  });
+}
+async function refresh() {
+  try {
+    const updates = await Promise.allSettled([
+      load("jobs.js"),
+      ...benchmark.jobs.map((_,i) => load("job-"+i+".js", i))
+    ]);
+    const live = render();
+    const missing = updates.filter(update => update.status === "rejected");
+    if (missing.length) {
+      byId("status").textContent = "Snapshot · " + missing[0].reason.message +
+        (live ? " · retrying" : " · run ended");
+    }
+    if (!live) return;
+  } catch (error) {
+    byId("status").textContent = error.message + " · retrying";
+  }
+  setTimeout(refresh, 1000);
+}
+if (render()) refresh();
+</script>
+</html>

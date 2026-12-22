@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
 import json
+import os
+import time
 from pathlib import Path
 
 import rclpy
@@ -187,7 +189,23 @@ class MoveitClient(Node):
             if state == "VACANT":
                 raise RuntimeError("Simulation became vacant during the benchmark")
 
+    def _report(self, **changes):
+        if not self.progress_file:
+            return
+        self.progress.update(changes)
+        path = Path(self.progress_file)
+        temp = path.with_suffix(".tmp")
+        try:
+            temp.write_text("progress[document.currentScript.dataset.index] = " + json.dumps(self.progress) + ";",
+                            encoding="utf-8")
+            temp.replace(path)
+        except OSError as exc:
+            self.get_logger().warning(f"Disabling benchmark progress reporting: {exc}")
+            self.progress_file = None
+
     def main(self):
+        self.progress_file = os.getenv("TRAJSIM_PROGRESS_FILE")
+        self.progress = dict(done=0, unsuccessful=0)
         for environment in self.environments:
             self.sim_node_state = None
             result = self.send_simulation_goal(
@@ -199,14 +217,21 @@ class MoveitClient(Node):
             for pipeline, planners in self.planners.items():
                 for planner in planners:
                     folder = self.generate_folder(environment, planner)
-                    for _ in range(self.repeats):
+                    for loop in range(1, self.repeats + 1):
                         self._wait_until_idle()
                         request = self.build_motion_plan_request(pipeline, planner)
+                        self._report(environment=environment, planner=f"{pipeline}/{planner}",
+                                     results=Path(folder).absolute().as_uri() + "/",
+                                     results_root=Path(self.results_folder).expanduser().absolute().as_uri() + "/",
+                                     loop=loop, start=time.time(), end=None)
                         result = self.send_moveit_goal(request, folder)
                         if result is None:
                             raise RuntimeError(
                                 f"No response for {pipeline}/{planner} in {environment}"
                             )
+
+                        self._report(done=self.progress["done"] + 1, end=time.time(),
+                                     unsuccessful=self.progress["unsuccessful"] + int(not result.result))
 
             self._wait_until_idle()
 

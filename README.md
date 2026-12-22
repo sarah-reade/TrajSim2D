@@ -26,3 +26,24 @@ TrajSim2D is a 2D testbed for trajectory algorithms of planar robot manipulators
 ║                                                                                   ║
 ═════════════════════════════════════════════════════════════════════════════════════
 ```
+## Parallel benchmark dashboard
+
+From the repository root with the ROS workspace sourced, run
+
+```bash
+ros2 launch trajsim2d_ros trajsim2d_moveit_benchmark_parallel.launch.py \
+  config:="$PWD/example_environments/benchmarks_12_domains.yaml"
+```
+
+The launcher prints a local dashboard link and opens it on desktop sessions.
+Use `dashboard:=file` to open it yourself or `dashboard:=false` to disable it.
+Each run has its own folder under `~/Downloads/TrajSim2D/` so sandboxed
+browsers can read the dashboard and its live updates together. The HTML file
+also contains a snapshot of the jobs at the last job start, exit or shutdown.
+
+Each row represents a YAML job with its own ROS domain. All domains start in
+parallel. Within each job, each environment and planner combination runs
+`repeats` times. The footer counts those individual attempts, including queued
+work. Job time includes startup and shutdown. Attempt time measures the current
+or most recent MoveIt request. The shared `planning_time` limits planning per
+request. A job can finish normally with unsuccessful plans.

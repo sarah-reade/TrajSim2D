@@ -2,12 +2,19 @@
 
 import json
 import math
+import os
 import shutil
+import threading
+import time
+import webbrowser
+from functools import partial
 from pathlib import Path
 
 import yaml
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction
+from launch.logging import launch_config
+from launch.event_handlers import OnProcessStart, OnShutdown
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction, RegisterEventHandler
 from launch.substitutions import LaunchConfiguration
 from trajsim2d_ros.moveit_defaults import load_planner_config
 
@@ -78,6 +85,73 @@ def _load_config(path):
     return float(planning_time), repeats, resolved_jobs
 
 
+class Dashboard:
+    """Publish local snapshots in a separate directory for each benchmark run."""
+
+    def __init__(self, directory, config, jobs, base_domain, repeats, planning_time):
+        directory.mkdir(parents=True, exist_ok=True)
+        self.page = directory / "index.html"
+        self.rows = []
+        default_file = None
+        for index, job in enumerate(jobs):
+            planner_file = job.get("planner_config_file")
+            if not planner_file:
+                if default_file is None:
+                    default_file, _ = load_planner_config()
+                planner_file = default_file
+            planners = [f"{pipeline}/{name}" for pipeline, names in job["planners"].items()
+                        for name in names]
+            self.rows.append(dict(
+                domain=base_domain + index, state="Queued", start=None, end=None,
+                environments=job["environments"], planners=planners,
+                parameters=Path(planner_file).as_uri(),
+            ))
+            self.progress_path(index).write_text("", encoding="utf-8")
+        self.data = dict(config=config.as_uri(), repeats=repeats, limit=planning_time, jobs=self.rows)
+        self.template = Path(__file__).resolve().with_name("benchmark.html").read_text(encoding="utf-8")
+        self.save()
+
+    def progress_path(self, index):
+        return self.page.parent / f"job-{index}.js"
+
+    def save(self):
+        temp = self.page.with_name("jobs.tmp")
+        temp.write_text("benchmark = " + json.dumps(self.data) + ";", encoding="utf-8")
+        temp.replace(self.page.with_name("jobs.js"))
+        # Keep a usable snapshot even when a browser can only read index.html.
+        progress = []
+        for index in range(len(self.rows)):
+            try:
+                data = self.progress_path(index).read_text(encoding="utf-8")
+                progress.append(json.loads(data.partition(" = ")[2].rstrip(";")) if data else {})
+            except (OSError, ValueError):
+                progress.append({})
+        snapshot = json.dumps(dict(benchmark=self.data, progress=progress)).replace("<", r"\u003c")
+        temp.write_text(self.template.replace("/*SNAPSHOT*/null", snapshot), encoding="utf-8")
+        temp.replace(self.page)
+
+    def update(self):
+        try:
+            self.save()
+        except OSError as exc:
+            return [LogInfo(msg=f"Could not refresh benchmark dashboard: {exc}")]
+
+    def started(self, index, event, context):
+        if not context.is_shutdown:
+            self.rows[index].update(state="Running", start=time.time())
+            return self.update()
+
+    def finished(self, index, code):
+        self.rows[index].update(state="Failed" if code else "Finished", end=time.time(), code=code)
+        return self.update() or []
+
+    def shutdown(self, event, context):
+        for row in self.rows:
+            if row["end"] is None:
+                row.update(state="Stopped", end=time.time())
+        return self.update()
+
+
 def _launch_jobs(context):
     path = Path(LaunchConfiguration("config").perform(context)).expanduser().absolute()
     planning_time, repeats, jobs = _load_config(path)
@@ -115,49 +189,74 @@ def _launch_jobs(context):
     remaining = len(jobs)
     failures = []
 
-    def job_exited(label, event, context):
+    actions = []
+    dashboard = None
+    mode = LaunchConfiguration("dashboard").perform(context)
+    if mode != "false":
+        try:
+            # Flatpak browsers can normally read Downloads, but not ~/.ros/log.
+            directory = Path.home() / "Downloads" / "TrajSim2D" / Path(launch_config.log_dir).name
+            dashboard = Dashboard(directory, path, jobs,
+                                  base_domain, repeats, planning_time)
+        except OSError as exc:
+            actions.append(LogInfo(msg=f"Dashboard unavailable: {exc}"))
+        else:
+            url = dashboard.page.as_uri()
+            actions.extend([LogInfo(msg=f"Benchmark dashboard: {url}"),
+                            RegisterEventHandler(OnShutdown(on_shutdown=dashboard.shutdown))])
+            if mode == "true" and (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
+                threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+
+    def job_exited(index, label, event, context):
         nonlocal remaining
         if context.is_shutdown:
             return []
+        messages = dashboard.finished(index, event.returncode) if dashboard else []
         remaining -= 1
         if event.returncode != 0:
             failures.append(f"{label} exited with code {event.returncode}")
         if remaining == 0 and failures:
             raise RuntimeError("Benchmark jobs failed: " + "; ".join(failures))
         if event.returncode != 0:
-            return [LogInfo(msg=failures[-1])]
-        return [LogInfo(msg=f"{label} finished")]
+            return messages + [LogInfo(msg=failures[-1])]
+        return messages + [LogInfo(msg=f"{label} finished")]
 
-    actions = []
     for index, job in enumerate(jobs, start=1):
         domain = base_domain + index - 1
         label = f"Job {index} (ROS domain {domain})"
         planner_file = job.get("planner_config_file")
         planner_args = [f"planner_config_file:={planner_file}"] if planner_file else legacy_args
         planner_source = planner_file or "the packaged planner configuration"
-        actions.extend([
-            LogInfo(msg=f"Starting {label} with {planner_source}"),
-            ExecuteProcess(
-                cmd=[
-                    ros2, "launch", "--noninteractive", "trajsim2d_ros",
-                    "trajsim2d_moveit_benchmark.launch.py",
-                    f"benchmark_job:={json.dumps(job)}",
-                    *shared_args,
-                    *planner_args,
-                ],
-                name=f"benchmark_job_{index}_domain_{domain}",
-                additional_env={"ROS_DOMAIN_ID": str(domain)},
-                output="screen",
-                on_exit=lambda event, context, label=label: job_exited(label, event, context),
-                sigterm_timeout="20",
-            ),
-        ])
+        env = {"ROS_DOMAIN_ID": str(domain)}
+        if dashboard:
+            env["TRAJSIM_PROGRESS_FILE"] = str(dashboard.progress_path(index - 1))
+        process = ExecuteProcess(
+            cmd=[
+                ros2, "launch", "--noninteractive", "trajsim2d_ros",
+                "trajsim2d_moveit_benchmark.launch.py",
+                f"benchmark_job:={json.dumps(job)}",
+                *shared_args,
+                *planner_args,
+            ],
+            name=f"benchmark_job_{index}_domain_{domain}",
+            additional_env=env,
+            output="screen",
+            on_exit=partial(job_exited, index - 1, label),
+            sigterm_timeout="20",
+        )
+        if dashboard:
+            actions.append(RegisterEventHandler(OnProcessStart(
+                target_action=process, on_start=partial(dashboard.started, index - 1),
+            )))
+        actions.extend([LogInfo(msg=f"Starting {label} with {planner_source}"), process])
     return actions
 
 
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("config", description="YAML file containing benchmark jobs"),
+        DeclareLaunchArgument("dashboard", default_value="true", choices=["true", "file", "false"],
+                              description="Open live dashboard, write it only, or disable it"),
         DeclareLaunchArgument("base_domain_id", default_value="1"),
         DeclareLaunchArgument("results_folder", default_value=""),
         DeclareLaunchArgument("save_planner_diagnostics", default_value="true"),
