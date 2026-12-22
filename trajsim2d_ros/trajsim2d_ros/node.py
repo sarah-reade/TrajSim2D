@@ -33,7 +33,7 @@ from trajsim2d_core.geometry_canvas import GeometryCanvas
 from trajsim2d_core.visualisation import initialise_visualisation, update_trajectory_visualisation
 from trajsim2d_ros.action import Simulation
 from trajsim2d_core.calculations import Trajectory, calculate_torque, evaluate_trajectory_threaded
-from trajsim2d_ros.trajectory import trajectory_from_message
+from trajsim2d_ros.trajectory import ping_trajectory_start, trajectory_from_message
 
 
 
@@ -419,6 +419,8 @@ class TrajSim2DNode(Node):
             return
         
         if self.trajectory_start_time is None:
+            if not self.headless:
+                ping_trajectory_start()
             self.arm_ids = [None]
             self.trajectory_start_time = time.monotonic()
             

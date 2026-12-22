@@ -1,7 +1,24 @@
+import subprocess
+import threading
+
 import numpy as np
 
 from trajsim2d_core.calculations import Trajectory
 from trajectory_msgs.msg import JointTrajectory
+
+
+def ping_trajectory_start() -> None:
+    """Play the desktop bell without delaying simulation or requiring audio support."""
+    def play():
+        try:
+            subprocess.run(
+                ["paplay", "/usr/share/sounds/freedesktop/stereo/bell.oga"],
+                stderr=subprocess.DEVNULL, timeout=3, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    threading.Thread(target=play, daemon=True).start()
 
 
 def trajectory_from_message(message: JointTrajectory, joint_count: int, base_transform, *, direction=1.0) -> Trajectory:

@@ -53,7 +53,7 @@ from trajsim2d_ros.adhesion import evaluate_adhesion
 from trajsim2d_core.shape_utils import decompose_to_convex_shapes
 from trajsim2d_ros.action import Simulation, MoveitRequest
 from trajsim2d_ros.srv import RestartMoveit
-from trajsim2d_ros.trajectory import trajectory_from_message
+from trajsim2d_ros.trajectory import ping_trajectory_start, trajectory_from_message
 from trajsim2d_ros.moveit_scene import (
     BASE_FRAME, COSTMAP_RESOLUTION, MAP_FRAME, SCENE_Z_MAX, SCENE_Z_MIN,
     costmap_to_planning_world, create_cost_map, generate_srdf, gravity_in_base,
@@ -1542,6 +1542,8 @@ class TrajSim2DNode(Node):
             return
         
         if self.trajectory_start_time is None:
+            if self.display_trajectory:
+                ping_trajectory_start()
             self.arm_ids = [None]
             self.trajectory_start_time = time.monotonic()
         
