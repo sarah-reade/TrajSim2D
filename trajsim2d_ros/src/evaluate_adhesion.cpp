@@ -72,7 +72,7 @@ int main(int argc, char** argv)
       const double normal = contact.available_adhesion_force + wrench[2];
       const double shear = std::hypot(wrench[0], wrench[1], wrench[5] / radius);
       const double sliding = contact.friction_coefficient * normal - shear;
-      const double tipping = radius / 2.0 * normal - std::hypot(wrench[3], wrench[4]);
+      const double tipping = radius * normal - std::hypot(wrench[3], wrench[4]);
       // The simulator reports the load on the base, opposite to the required support wrench.
       const auto& support = problem.applied_wrench;
       std::cout << -support[0] << ' ' << -support[1] << ' ' << -support[5] << ' '
