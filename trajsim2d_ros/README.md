@@ -58,6 +58,7 @@ directories in `example_environments`, or use absolute paths to the canvases.
 ```yaml
 planning_time: 30.0
 repeats: 3
+run_until_success: false
 jobs:
   - environments: [1/world.canvas, 2/world.canvas]
     planner_config_file: planner_configs/rrt-connect.yaml
@@ -78,9 +79,15 @@ ros2 launch trajsim2d_ros trajsim2d_moveit_benchmark_parallel.launch.py \
 All jobs start together. In this example they use ROS domains 20 and 21.
 Choose a consecutive range of unused domains within 0–101. The default
 starting domain is 1. Relative environment paths are resolved from the config
-file's directory. Each environment and planner pair gets three requests,
+file's directory. Each environment and planner pair gets up to three requests,
 each with a 30-second planning time limit. Each attempt has its own directory
 under the existing environment and planner results folders.
+
+Set `run_until_success: true` to stop repeating each environment and planner
+pair after its first successful request and continue with the next pair.
+If every attempt fails, the pair uses all `repeats`. The default is `false`,
+which runs all repeats. The single benchmark launch also accepts
+`run_until_success:=true`.
 
 Set `max_velocity_scaling_factor` and `max_acceleration_scaling_factor` on a
 job to scale each robot's configured joint limits for that job's MoveIt

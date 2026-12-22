@@ -203,16 +203,9 @@ class test_calculate_base_wrench_force(unittest.TestCase):
         expected_fx = -sum(link_masses) * g * np.sin(-beta)
         expected_fy =  sum(link_masses) * g * np.cos(-beta)
 
-        # tau of joint_1
-        tau1_calc = link_length * np.sin(-beta) * (link_masses[1] * g)
-        
-        # joint_1 tau effect at base
-        tau1_calc += (base_offset * np.sin(-beta) * (link_masses[0] * g))
-        
-        # tau effect of end effector
-        tau2_calc = (base_offset + link_length) * np.sin(-beta) * link_masses[1] * g
-        
-        expected_tau = tau1_calc + tau2_calc
+        expected_tau = g * np.sin(-beta) * (
+            base_offset * link_masses[0] + (base_offset + link_length) * link_masses[1]
+        )
         
         
         print("Base wrench for one link at ", q, " radians with base rotated 45 degrees:", W, ". Expected force:", (expected_fx, expected_fy), " Expected torque:", expected_tau)
@@ -271,47 +264,11 @@ class test_calculate_base_wrench_force(unittest.TestCase):
         expected_fx = -sum(link_masses) * g * np.sin(-beta)
         expected_fy =  sum(link_masses) * g * np.cos(-beta)
         
-        # calculate joint torque for joint 1
-        tau1_calc = (
-            (
-                link_length[0] * np.sin(-beta + q[0]) +
-                link_length[1] * np.sin(-beta + q[0] + q[1])
-            ) * (link_masses[2] * g)
-            +
-            link_length[0] * np.sin(-beta + q[0]) * (link_masses[1] * g)
-        )
-
-        # joint 1 tau effect at base
-        tau1_calc += (
-            base_offset * np.sin(-beta) * (link_masses[0] * g)
-        )
-              
-        # calculate joint torque for joint 2
-        tau2_calc = (
-            link_length[1]
-            * np.sin(-beta + q[0] + q[1])
-            * (link_masses[2] * g)
-        )
-
-        # joint 2 tau effect at base
-        tau2_calc += (
-            (
-                base_offset * np.sin(-beta) +
-                link_length[0] * np.sin(-beta + q[0])
-            ) * (link_masses[1] * g)
-        )
-        
-        
-        # tau effect of end effector
-        tau3_calc = (
-            (
-                base_offset * np.sin(-beta) +
-                link_length[0] * np.sin(-beta + q[0]) +
-                link_length[1] * np.sin(-beta + q[0] + q[1])
-            ) * (link_masses[2] * g)
-        )
-        
-        expected_tau = tau1_calc + tau2_calc + tau3_calc
+        # Horizontal moment arms about the base, in world coordinates.
+        first_joint_x = base_offset * np.sin(-beta)
+        second_joint_x = first_joint_x + link_length[0] * np.sin(-beta + q[0])
+        tip_x = second_joint_x + link_length[1] * np.sin(-beta + q[0] + q[1])
+        expected_tau = g * np.dot(link_masses, [first_joint_x, second_joint_x, tip_x])
         
         print("Base wrench for two links at ", q, " radians with base rotated 45 degrees:", W, ". Expected force:", (expected_fx, expected_fy), " Expected torque:", expected_tau)
         
@@ -424,6 +381,17 @@ class TestTrajectoryEvaluation(unittest.TestCase):
             # Limits are not exceeded for this static trajectory
             self.assertFalse(self.traj.qdotdot_exceeded[i])
             self.assertFalse(self.traj.tau_exceeded[i])
+
+    def test_static_adhesion_excludes_joint_holding_torque(self):
+        self.traj.q[:] = np.pi / 2
+        self.manip.end_effector.adhesion = 150.0
+        expected_moment = self.link_mass[1] * self.g * self.link_length[0]
+
+        evaluate_trajectory(self.traj, self.manip)
+
+        np.testing.assert_allclose(self.traj.tau[:, 0], expected_moment)
+        np.testing.assert_allclose(self.traj.base_wrench[:, 2], expected_moment)
+        self.assertTrue(self.traj.adhesion_exceeded.all())
 
     def test_nonuniform_waypoints_use_supplied_derivatives_and_estimate_missing_rows(self):
         times = np.array([0.0, 0.5, 2.0])

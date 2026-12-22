@@ -11,9 +11,12 @@ header,footer{display:flex;justify-content:space-between;align-items:center;gap:
 h1{font-size:26px;letter-spacing:-.7px;margin:4px 0}
 small,th{font-size:11px;font-weight:700;color:#526782;letter-spacing:1px;text-transform:uppercase}
 a{color:#1558a9;text-underline-offset:3px}
-#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:24px 0}
+#cards,#host-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:24px 0}
 article,section{background:white;border:1px solid #dbe3ed;border-radius:12px;overflow:auto}
 article{padding:16px}
+#host-cards{margin:8px 0 24px}
+#host-cards strong{font-size:21px}
+#host-cards ul{margin:4px 0 0;padding-left:20px}
 strong{display:block;font-size:26px}
 table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap}
 td,th{padding:11px 10px;border-bottom:1px solid #e3eaf2}
@@ -32,6 +35,12 @@ footer{margin-top:16px;color:#526782}
 <header><div><small>TrajSim2D / MoveIt</small><h1>Parallel benchmark</h1></div>
 <div><div id="status" role="status">Loading…</div><a id="results" target="_blank" rel="noopener" hidden>All results ↗</a> &nbsp; <a id="config" target="_blank">Benchmark YAML ↗</a></div></header>
 <div id="cards"></div>
+<div id="host-status">Host resource usage</div>
+<div id="host-cards">
+  <article><small>CPU usage</small><strong id="host-cpu">—</strong></article>
+  <article><small>GPU usage</small><div id="host-gpu">—</div></article>
+  <article><small>RAM used</small><strong id="host-ram">—</strong></article>
+</div>
 <section><table>
 <thead><tr><th>Job / ROS</th><th>State</th><th>Job time</th><th>Environment</th><th>Planner</th><th>Loop</th><th>Attempt time</th><th>Attempts run</th><th>Parameters</th><th>Results</th></tr></thead>
 <tbody id="rows"></tbody>
@@ -42,7 +51,31 @@ footer{margin-top:16px;color:#526782}
 "use strict";
 const {benchmark: initial, progress} = /*SNAPSHOT*/null;
 let benchmark = initial;
+let hostMetrics;
 const byId = id => document.getElementById(id);
+function renderHostMetrics() {
+  if (!hostMetrics) return;
+  const {cpu, ram, gpus, time} = hostMetrics;
+  const gib = bytes => (bytes / 1024 ** 3).toFixed(1);
+  byId("host-status").textContent = "Host resource usage · sampled at " +
+    new Date(time * 1000).toLocaleTimeString();
+  byId("host-cpu").textContent = cpu == null ? "—" : cpu + "%";
+  byId("host-ram").textContent = ram && ram.total > 0
+    ? gib(ram.used) + " / " + gib(ram.total) + " GiB (" + Math.round(100 * ram.used / ram.total) + "%)"
+    : "—";
+  const gpu = byId("host-gpu");
+  if (!gpus.length) {
+    gpu.textContent = "Telemetry unavailable";
+  } else {
+    const list = document.createElement("ul");
+    for (const {name, busy} of gpus) {
+      const item = document.createElement("li");
+      item.textContent = name + " · " + busy + "%";
+      list.append(item);
+    }
+    gpu.replaceChildren(list);
+  }
+}
 function duration(start, end) {
   if (start == null) return "—";
   const t = Math.max(0, Math.floor((end ?? Date.now()/1000) - start));
@@ -51,16 +84,18 @@ function duration(start, end) {
 function render() {
   const {jobs, repeats, limit, config} = benchmark;
   byId("config").href = config;
-  let done = 0, active = 0, queued = 0, missed = 0, skipped = 0;
+  let done = 0, active = 0, queued = 0, missed = 0, skipped = 0, uncompleted = 0;
   jobs.forEach((job, i) => {
     const p = progress[i] || {};
-    const total = job.environments.length * job.planners.length * repeats;
+    const skippedForJob = p.skipped || 0;
+    const total = job.environments.length * job.planners.length * repeats - skippedForJob;
     const count = p.done || 0;
     const running = job.state === "Running" && p.start && !p.end ? 1 : 0;
     done += count;
     active += running;
     missed += p.unsuccessful || 0;
-    if (job.end) skipped += total - count;
+    skipped += skippedForJob;
+    if (job.end) uncompleted += total - count;
     else queued += total - count - running;
     let row = byId("rows").rows[i];
     if (!row) {
@@ -111,7 +146,8 @@ function render() {
     return card;
   }));
   byId("totals").textContent = "Attempts · " + done + " run (" + missed + " unsuccessful) · " +
-    active + " in progress · " + queued + " queued · " + skipped + " uncompleted";
+    active + " in progress · " + queued + " queued · " + uncompleted + " uncompleted" +
+    (skipped ? " · " + skipped + " skipped after success" : "");
   const live = finished < jobs.length;
   byId("status").textContent = live ? "Live · " + new Date().toLocaleTimeString() : "Run ended";
   return live;
@@ -129,10 +165,12 @@ function load(file, index) {
 }
 async function refresh() {
   try {
+    const metricsUpdate = load("metrics.js").then(renderHostMetrics, () => {});
     const updates = await Promise.allSettled([
       load("jobs.js"),
       ...benchmark.jobs.map((_,i) => load("job-"+i+".js", i))
     ]);
+    await metricsUpdate;
     const live = render();
     const missing = updates.filter(update => update.status === "rejected");
     if (missing.length) {
@@ -146,5 +184,6 @@ async function refresh() {
   setTimeout(refresh, 1000);
 }
 if (render()) refresh();
+else load("metrics.js").then(renderHostMetrics, () => {});
 </script>
 </html>

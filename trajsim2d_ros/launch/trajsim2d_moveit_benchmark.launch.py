@@ -48,6 +48,7 @@ def generate_launch_description():
             "benchmark_job": ParameterValue(LaunchConfiguration("benchmark_job"), value_type=str),
             "planning_time": ParameterValue(LaunchConfiguration("planning_time"), value_type=float),
             "repeats": ParameterValue(LaunchConfiguration("repeats"), value_type=int),
+            "run_until_success": ParameterValue(LaunchConfiguration("run_until_success"), value_type=bool),
             "results_folder": ParameterValue(LaunchConfiguration("results_folder"), value_type=str),
         }],
     )
@@ -63,6 +64,8 @@ def generate_launch_description():
         DeclareLaunchArgument("benchmark_job", default_value="", description="Benchmark job as JSON"),
         DeclareLaunchArgument("planning_time", default_value="1200.0"),
         DeclareLaunchArgument("repeats", default_value="10"),
+        DeclareLaunchArgument("run_until_success", default_value="false",
+                              description="Stop repeating each environment and planner pair after its first success"),
         DeclareLaunchArgument("results_folder", default_value="/home/ewalker/Downloads/moveit/results/"),
         DeclareLaunchArgument("save_planner_diagnostics", default_value="true"),
         DeclareLaunchArgument("planner_config_file", default_value="",

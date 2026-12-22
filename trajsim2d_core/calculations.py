@@ -248,7 +248,7 @@ def evaluate_trajectory(traj: Trajectory, manip: PlanarManipulator, obj=None):
         if adhesion is None:
             traj.base_wrench[i] = calculate_base_wrench_force(
                 manip, traj.base_tf, traj.q[i],
-                qdot=velocities[i], qdotdot=accelerations[i], tau=traj.tau[i],
+                qdot=velocities[i], qdotdot=accelerations[i],
             )
             traj.adhesion_exceeded[i] = adhesion_exceeded(traj.base_wrench[i], manip.end_effector)
     
@@ -405,17 +405,18 @@ def calculate_torque_effect(m_j, pos_i, pos_j, g= -9.81):
 def calculate_base_wrench_force(manip: PlanarManipulator, base_tf, q, qdot=None, qdotdot=None, tau = None, tfs = None):
     """Return the load (Fx, Fy, Mz) at the origin of the fixed base frame.
 
-    The legacy gravity wrench includes static joint torque. The motion-induced
-    wrench uses the same point masses, with each moving mass at its distal joint
-    or at the tip. Omitted joint velocities or accelerations are treated as zero.
+    Gravity and motion-induced loads use the same point masses, with each moving
+    mass at its distal joint or at the tip. Omitted joint velocities or
+    accelerations are treated as zero. The tau argument is retained for
+    compatibility with callers. Joint torques are internal to the arm.
     """
     
+    if base_tf.shape != (3, 3):
+        raise ValueError("base_tf must be a 3x3 transformation matrix.")
     assert len(q) == manip.n, f"Expected {manip.n} joint angles, got {len(q)}"
     assert len(manip.link_masses) == manip.n + 1, "Link masses length mismatch"
 
-    if tau is None:
-        tau = calculate_torque(manip, base_tf, q)
-    else:
+    if tau is not None:
         assert len(tau) == manip.n, f"Expected {manip.n} joint torques, got {len(tau)}"
 
     if tfs is None:
@@ -432,23 +433,9 @@ def calculate_base_wrench_force(manip: PlanarManipulator, base_tf, q, qdot=None,
     
     world_to_base = base_tf[:2, :2].T
     
-    # for each joint
-    for i in range(0, manip.n+1):
-        ## Calculate the force at each joint
-        f_i =  manip.link_masses[i] * g
-        
-        ## Rotate force into base frame
-        f_i = world_to_base @ f_i
-        
-        ## Calculate torque at base due to this force
-        base_tau = calculate_torque_effect(manip.link_masses[i],base_tf[0:2,2],tfs[i][0:2,2],g[1])
-        tau_i = tau[i] if i<manip.n else 0.0
-        base_tau = tau_i + base_tau
-        
-        ## Form 2D wrench vector
-        W[0] += f_i[0]
-        W[1] += f_i[1]
-        W[2] += base_tau
+    for mass, tf in zip(manip.link_masses, tfs):
+        W[:2] += world_to_base @ (mass * g)
+        W[2] += calculate_torque_effect(mass, base_tf[:2, 2], tf[:2, 2], g[1])
         
     if qdot is None and qdotdot is None:
         return W

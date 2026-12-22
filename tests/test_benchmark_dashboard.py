@@ -46,10 +46,18 @@ def test_dashboard_lifecycle(tmp_path):
     assert all(row["end"] >= row["start"] for row in rows)
 
 
-def test_attempt_reporting(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "run_until_success, outcomes, loops, skipped",
+    [
+        (False, [True, False] + [True] * 6, [1, 2] * 4, 0),
+        (True, [True, False, True, False, False, True], [1, 1, 2, 1, 2, 1], 2),
+    ],
+)
+def test_attempt_reporting(tmp_path, monkeypatch, run_until_success, outcomes, loops, skipped):
     path = tmp_path / "job-0.js"
     monkeypatch.setenv("TRAJSIM_PROGRESS_FILE", str(path))
-    client = Mock(environments=["a", "b"], planners={"ompl": ["RRT", "PRM"]}, repeats=2)
+    client = Mock(environments=["a", "b"], planners={"ompl": ["RRT", "PRM"]}, repeats=2,
+                  run_until_success=run_until_success)
     client.results_folder = str(tmp_path / "test results")
     client.generate_folder = MoveitClient.generate_folder.__get__(client)
     client._report = MoveitClient._report.__get__(client)
@@ -57,17 +65,18 @@ def test_attempt_reporting(tmp_path, monkeypatch):
 
     def plan(request, folder):
         attempts.append(snapshot(path))
-        return SimpleNamespace(result=len(attempts) != 2)
+        return SimpleNamespace(result=outcomes[len(attempts) - 1])
 
     client.send_moveit_goal.side_effect = plan
     MoveitClient.main(client)
-    assert [p["loop"] for p in attempts] == [1, 2] * 4
-    assert [p["done"] for p in attempts] == list(range(8))
+    assert [p["loop"] for p in attempts] == loops
+    assert [p["done"] for p in attempts] == list(range(len(outcomes)))
     assert all(p["end"] is None for p in attempts)
     last = snapshot(path)
     root_uri = (tmp_path / "test results").as_uri() + "/"
     assert last["results_root"] == root_uri
     assert attempts[0]["results"] == root_uri + "_a/RRT/"
     assert last["results"] == root_uri + "_b/PRM/"
-    assert last["done"] == 8 and last["unsuccessful"] == 1
+    assert last["done"] == len(outcomes) and last["unsuccessful"] == outcomes.count(False)
+    assert last["skipped"] == skipped
     assert last["end"] >= last["start"]

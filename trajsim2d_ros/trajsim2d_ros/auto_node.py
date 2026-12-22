@@ -31,6 +31,7 @@ class MoveitClient(Node):
         self.declare_parameter("num_planning_attempts", 1)
         self.declare_parameter("planning_time", 1200.0)
         self.declare_parameter("repeats", 10)
+        self.declare_parameter("run_until_success", False)
         self.declare_parameter("benchmark_job", "")
         self.declare_parameter("goal_tolerance", 0.01)
         self.declare_parameter("group_name", "manipulator")
@@ -47,6 +48,7 @@ class MoveitClient(Node):
         self.max_velocity_scaling_factor = float(job.get("max_velocity_scaling_factor", 1.0))
         self.max_acceleration_scaling_factor = float(job.get("max_acceleration_scaling_factor", 1.0))
         self.repeats = self.get_parameter("repeats").value
+        self.run_until_success = self.get_parameter("run_until_success").value
 
         self.results_folder = self.get_parameter("results_folder").value
         self.num_planning_attempts = self.get_parameter("num_planning_attempts").value
@@ -209,7 +211,7 @@ class MoveitClient(Node):
 
     def main(self):
         self.progress_file = os.getenv("TRAJSIM_PROGRESS_FILE")
-        self.progress = dict(done=0, unsuccessful=0)
+        self.progress = dict(done=0, unsuccessful=0, skipped=0)
         for environment in self.environments:
             self.sim_node_state = None
             result = self.send_simulation_goal(
@@ -234,8 +236,13 @@ class MoveitClient(Node):
                                 f"No response for {pipeline}/{planner} in {environment}"
                             )
 
+                        stop_repeating = self.run_until_success and result.result
+                        skipped = self.repeats - loop if stop_repeating else 0
                         self._report(done=self.progress["done"] + 1, end=time.time(),
-                                     unsuccessful=self.progress["unsuccessful"] + int(not result.result))
+                                     unsuccessful=self.progress["unsuccessful"] + int(not result.result),
+                                     skipped=self.progress["skipped"] + skipped)
+                        if stop_repeating:
+                            break
 
             self._wait_until_idle()
 
