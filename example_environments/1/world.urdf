@@ -16,8 +16,8 @@
     <offset>
       <origin xyz="0 0 0" rpy="0 0 0" />
     </offset>
-    <adhesion>154.95648</adhesion>
-    <ee_width>1.41696</ee_width>
+    <adhesion>142.04344</adhesion>
+    <ee_width>1.29888</ee_width>
     <friction>1.0</friction>
   </end_effector>
   <link name="base_link">
