@@ -450,7 +450,7 @@ class TestTrajectoryEvaluation(unittest.TestCase):
                 [float(row[f"adhesion_{column}"]) for column in (
                     "pull_off_margin_n", "sliding_margin_n", "tipping_margin_nm",
                 )],
-                [pull_off, ee.friction * ee.adhesion - abs(fx), ee.width * ee.adhesion / 2 - abs(mz)],
+                [pull_off, ee.friction * pull_off - abs(fx), ee.width * pull_off / 2 - abs(mz)],
             )
 
     

@@ -280,12 +280,13 @@ def calculate_robot_state(manip:PlanarManipulator,traj:Trajectory,index):
     return q,qdot,tau
 
 def adhesion_margins(base_wrench, ee):
-    """Return independent pull-off, sliding, and tipping margins in N, N, and N·m."""
+    """Return pull-off, sliding, and tipping margins using the available normal force."""
     fx, fy, mz = base_wrench
-    pull_off = ee.adhesion - fy
-    sliding = ee.adhesion * ee.friction - abs(fx)
-    tipping = ee.adhesion * (ee.width / 2) - abs(mz)
-    return pull_off, sliding, tipping
+    # Fy is the load on the base. The contact reaction along the normal is -Fy.
+    normal_force = ee.adhesion - fy
+    sliding = normal_force * ee.friction - abs(fx)
+    tipping = normal_force * (ee.width / 2) - abs(mz)
+    return normal_force, sliding, tipping
 
 
 def adhesion_exceeded(base_wrench, ee):
