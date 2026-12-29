@@ -3,7 +3,7 @@
     <base_offset>0.20671519775098568</base_offset>
     <link_width>0.05184973176740881</link_width>
     <joint_radius>0.04946704733536236</joint_radius>
-    <max_velocity>0.28638309817086416</max_velocity>
+    <max_velocity>2.863830981708641600</max_velocity>
     <joint_position_limit>2.1761360532155622</joint_position_limit>
     <joint_torque_limit>488.78738824552704</joint_torque_limit>
     <clip_ends_default>0.01</clip_ends_default>
@@ -57,7 +57,7 @@
     <child link="link_1" />
     <origin xyz="0 0.20671519775098568 0" rpy="0 0 0" />
     <axis xyz="0 0 1" />
-    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="0.28638309817086416" />
+    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="2.863830981708641600" />
   </joint>
   <link name="link_2">
     <visual>
@@ -88,7 +88,7 @@
     <child link="link_2" />
     <origin xyz="0 0.7634052972913888 0" rpy="0 0 0" />
     <axis xyz="0 0 1" />
-    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="0.28638309817086416" />
+    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="2.863830981708641600" />
   </joint>
   <link name="link_3">
     <visual>
@@ -119,7 +119,7 @@
     <child link="link_3" />
     <origin xyz="0 0.18835181389668496 0" rpy="0 0 0" />
     <axis xyz="0 0 1" />
-    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="0.28638309817086416" />
+    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="2.863830981708641600" />
   </joint>
   <link name="link_4">
     <visual>
@@ -150,7 +150,7 @@
     <child link="link_4" />
     <origin xyz="0 0.9681423490602586 0" rpy="0 0 0" />
     <axis xyz="0 0 1" />
-    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="0.28638309817086416" />
+    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="2.863830981708641600" />
   </joint>
   <link name="link_5">
     <visual>
@@ -181,7 +181,7 @@
     <child link="link_5" />
     <origin xyz="0 0.9069854766335621 0" rpy="0 0 0" />
     <axis xyz="0 0 1" />
-    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="0.28638309817086416" />
+    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="2.863830981708641600" />
   </joint>
   <link name="link_6">
     <visual>
@@ -212,6 +212,6 @@
     <child link="link_6" />
     <origin xyz="0 0.4248761789727942 0" rpy="0 0 0" />
     <axis xyz="0 0 1" />
-    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="0.28638309817086416" />
+    <limit lower="-2.1761360532155622" upper="2.1761360532155622" effort="488.78738824552704" velocity="2.863830981708641600" />
   </joint>
 </robot>
