@@ -139,8 +139,8 @@ adhesion_safe:
     default_planner_request_adapters/FixStartStateCollision
     default_planner_request_adapters/FixStartStatePathConstraints
   # Shared adhesion-safe tuning. Set rrt_seed to -1 for wall-clock seeding.
-  dynamic_step_size: 0.05
-  maximum_edge_duration: 5.0
+  dynamic_step_size: 0.01
+  maximum_edge_duration: 2.0
   initial_horizon: 8
   position_tolerance: 0.0001
   minimum_clearance: 0.0
@@ -154,6 +154,7 @@ adhesion_safe:
   default_acceleration: 1.0
   jerk_limit: 8.0
   use_mpc_steering: true
+  rrt_elastic_band_enabled: true
   rrt_seed: -1
   retime_validated_apf_path: true
   apf_retiming_budget_s: 2.5
@@ -165,8 +166,9 @@ adhesion_safe:
 
     AS_RRT_CONNECT: &rrt_connect
       max_iterations: 1000000
-      step_size: 0.2
-      position_neighbours: 12
+      step_size: 0.01
+      no_kinodynamic_steering: false
+      position_neighbours: 3
       velocity_neighbours: 6
     AS_RRT_CONNECT_BESTP: &bestp_rrt
       <<: *rrt_connect
@@ -205,7 +207,7 @@ adhesion_safe:
       <<: [*bestp_rrt, *tran_rrt, *luck_rrt, *gold_rrt]
     AS_RRT_CONNECT_LAZY: &lazy_rrt
       <<: *rrt_connect
-      lazy_dynamic_step_size: 0.2
+      lazy_dynamic_step_size: 0.1
     AS_RRT_CONNECT_BESTP_LAZY:
       <<: [*bestp_rrt, *lazy_rrt]
     AS_RRT_CONNECT_TRAN_LAZY:
@@ -266,9 +268,15 @@ adhesion_safe:
     AS_RRT_CONNECT_MEMPBGA: &rrt
       <<: *mempbga
       mempbga_step_size_min: 0.02
-      mempbga_step_size_max: 2.0
+      mempbga_step_size_max: 1.0
       mempbga_starting_N_min: 8
       mempbga_starting_N_max: 10
+      mempbga_n_closest_position_min: 4
+      mempbga_n_closest_position_max: 16
+      mempbga_n_closest_position_bits: 4
+      mempbga_n_closest_velocity_min: 2
+      mempbga_n_closest_velocity_max: 8
+      mempbga_n_closest_velocity_bits: 3
 
     AS_RRT_CONNECT_BESTP_MEMPBGA: &bestp
       <<: *rrt
