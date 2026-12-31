@@ -1,4 +1,4 @@
-"""Calculate the static attachment width for a vertical mount at zero joint positions."""
+"""Calculate the static attachment width against tipping at zero joint positions."""
 
 import argparse
 import math
@@ -100,24 +100,41 @@ def mass_properties(robot, links, root):
         yield name, mass, origin_xyz(origin) if origin is not None else np.zeros(3)
 
 
-def attachment_point(robot, root, transforms):
+def attachment_properties(robot, root, transforms):
     contacts = robot.findall("./end_effector[@type='magnetic']")
     if not contacts:
-        return transforms[root][:3, 3]
+        return transforms[root], None
     if len(contacts) != 1:
         raise ValueError("URDF must identify a single magnetic attachment for this calculation")
     contact = contacts[0]
     link = contact.findtext("link", "").strip()
     if link not in transforms:
         raise ValueError(f"Magnetic attachment references unknown link {link!r}")
-    origin = contact.find("offset/origin")
-    offset = origin_xyz(origin) if origin is not None else np.zeros(3)
-    transform = transforms[link]
-    return transform[:3, :3] @ offset + transform[:3, 3]
+    adhesion = contact.findtext("adhesion")
+    if adhesion is not None:
+        adhesion = numbers(adhesion, "Magnetic adhesion", 1)[0]
+        if adhesion < 0:
+            raise ValueError("Magnetic adhesion must be nonnegative")
+    return transforms[link] @ joint_transform(contact.find("offset/origin")), adhesion
 
 
-def calculate_ee_properties(urdf_path, gravity_direction=(-1.0, 0.0, 0.0)):
-    """Return (weight in N, tipping torque in N m, minimum attachment width in m)."""
+def calculate_ee_properties(urdf_path, gravity_direction=None):
+    """Return weight (N), tipping torque (N m), and minimum attachment width (m).
+
+    An explicit gravity direction is given in the root link frame. By default,
+    project world -Y through the TrajSim2D base transform, or use root -X when
+    that transform is absent. If adhesion is unspecified, use the robot weight.
+    """
+    robot = ET.parse(urdf_path).getroot()
+    if robot.tag != "robot":
+        raise ValueError("Expected a URDF robot element")
+    if gravity_direction is None:
+        base_transform = robot.findtext("trajsim2d/base_transform")
+        if base_transform is None:
+            gravity_direction = (-1.0, 0.0, 0.0)
+        else:
+            base_transform = np.array(numbers(base_transform, "TrajSim2D base_transform", 9)).reshape(3, 3)
+            gravity_direction = (-base_transform[1, 0], -base_transform[1, 1], 0.0)
     if len(gravity_direction) != 3:
         raise ValueError("Gravity direction must contain three components")
     direction_length = math.hypot(*gravity_direction)
@@ -125,15 +142,14 @@ def calculate_ee_properties(urdf_path, gravity_direction=(-1.0, 0.0, 0.0)):
         raise ValueError("Gravity direction must be finite and nonzero")
     gravity = (np.asarray(gravity_direction) / direction_length) * GRAVITY
 
-    robot = ET.parse(urdf_path).getroot()
-    if robot.tag != "robot":
-        raise ValueError("Expected a URDF robot element")
     link_elements = robot.findall("link")
     links = {link.get("name"): link for link in link_elements}
     if not links or not all(links) or len(links) != len(link_elements):
         raise ValueError("URDF link names must be present and unique")
     root, transforms = link_transforms(robot, links)
-    attachment = attachment_point(robot, root, transforms)
+    attachment_transform, adhesion = attachment_properties(robot, root, transforms)
+    attachment = attachment_transform[:3, 3]
+    root_to_contact = attachment_transform[:3, :3].T
 
     total_mass = 0.0
     moment = np.zeros(3)
@@ -141,15 +157,21 @@ def calculate_ee_properties(urdf_path, gravity_direction=(-1.0, 0.0, 0.0)):
         if mass < 0:
             raise ValueError(f"Mass of {link!r} must be nonnegative")
         transform = transforms[link]
-        center_in_base = transform[:3, :3] @ center + transform[:3, 3]
-        moment += np.cross(center_in_base - attachment, mass * gravity)
+        center_in_root = transform[:3, :3] @ center + transform[:3, 3]
+        moment += np.cross(center_in_root - attachment, mass * gravity)
         total_mass += mass
 
     weight = total_mass * GRAVITY
     if not math.isfinite(weight) or weight <= 0:
         raise ValueError("Robot weight must be finite and positive")
-    tipping_torque = math.hypot(*moment)
-    width = 2 * (tipping_torque / weight)
+    # Contact +Y points away from the surface. An outward load uses up adhesion.
+    gravity_normal = (root_to_contact @ gravity)[1] * total_mass
+    normal_force = (weight if adhesion is None else adhesion) - gravity_normal
+    if normal_force <= 0:
+        raise ValueError("Gravity leaves no positive normal force at the attachment")
+    moment_in_contact = root_to_contact @ moment
+    tipping_torque = math.hypot(moment_in_contact[0], moment_in_contact[2])
+    width = 2 * (tipping_torque / normal_force)
     if not math.isfinite(width):
         raise ValueError("Calculated attachment width is not finite")
     return weight, tipping_torque, width
@@ -160,7 +182,8 @@ def main():
     parser.add_argument("urdf", type=Path, help="Path to the robot URDF")
     parser.add_argument(
         "--gravity-direction", nargs=3, type=float, metavar=("X", "Y", "Z"),
-        default=(-1.0, 0.0, 0.0), help="Gravity direction in the root link frame (default: -1 0 0)",
+        help="Override gravity in the root link frame (default: world -Y via the URDF base transform, "
+        "or root -X without a base transform)",
     )
     args = parser.parse_args()
     try:
