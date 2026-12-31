@@ -134,7 +134,7 @@ class MoveitClient(Node):
         return result
     
     def feedback_callback(self,feedback_msg):
-        self.get_logger().info(f"Action Feedback (Node State): {feedback_msg.feedback.node_state}")
+        #self.get_logger().info(f"Action Feedback (Node State): {feedback_msg.feedback.node_state}")
         self.sim_node_state = feedback_msg.feedback.node_state
     
     def wait_for_goal_complete(self, send_future: Future):
